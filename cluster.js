@@ -45,10 +45,10 @@ function place(h, url) {
   const w = W.get(url); if (w) w.pend = (w.pend || 0) + 1;
 }
 /* başka bir Küp makinesine anahtarlı istek */
-function call(base, p, body) {
+function call(base, p, body, ms) {
   return new Promise((res, rej) => {
     const url = new URL(base + p);
-    const r = (url.protocol === 'https:' ? https : http).request(url, { method: body ? 'POST' : 'GET', timeout: 15000, headers: { 'x-kup-key': KEY } }, x => {
+    const r = (url.protocol === 'https:' ? https : http).request(url, { method: body ? 'POST' : 'GET', timeout: ms || 15000, headers: { 'x-kup-key': KEY } }, x => {
       const d = []; x.on('data', c => d.push(c));
       x.on('end', () => x.statusCode === 200 ? res(Buffer.concat(d).toString()) : rej(new Error(String(x.statusCode))));
       x.on('error', rej);
@@ -76,11 +76,60 @@ function where(h, claim) {
 const wsOf = url => url === SELF ? '' : url.replace(/^http/, 'ws') + '/ws';
 const remote = h => { const e = DIR.get(h); return ROLE === 'coord' && e && e.info || null; };
 
+/* ---------- Uyandırma: adresler cluster.json "workers" listesinden ve bildirim yapanlardan bilinir ---------- */
+const BUSY_P = 40;   // bir makine bu kadar oyuncuda "dolu" sayılır
+const KNOWN = new Set((Array.isArray(CFG.workers) ? CFG.workers : []).map(norm).filter(u => u && u !== COORD));
+const KNOWN_FILE = path.join(process.env.DATA_DIR || __dirname, 'cluster-known.json');
+try { for (const u of JSON.parse(fs.readFileSync(KNOWN_FILE, 'utf8'))) KNOWN.add(u); } catch (e) {}
+const WAKING = new Set();
+
+/* ---------- Adres listesi GitHub'da: sunucular.txt (yeniden kurulumda kaybolmaz) ---------- */
+const GH_TOKEN = process.env.KUP_GH_TOKEN || '';   // yalnızca Render ortam değişkeninde durur, repoya YAZILMAZ
+const GH_URL = (process.env.KUP_GH_API || 'https://api.github.com') + '/repos/' + (process.env.KUP_GH_REPO || 'Kupdunya/Kupdunya') + '/contents/sunucular.txt';
+const ADRES = /^https:\/\/[a-z0-9.-]{4,100}$/;
+function gh(body) {
+  return new Promise((res, rej) => {
+    const u = new URL(GH_URL);
+    const r = (u.protocol === 'https:' ? https : http).request(u, { method: body ? 'PUT' : 'GET', timeout: 15000, headers: { 'User-Agent': 'kup-dunya', Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + GH_TOKEN } }, x => {
+      const d = []; x.on('data', c => d.push(c)); x.on('error', rej);
+      x.on('end', () => {
+        if (x.statusCode === 404 && !body) return res(null);   // dosya henüz yok
+        if (x.statusCode > 201) return rej(new Error('GitHub ' + x.statusCode));
+        try { res(JSON.parse(Buffer.concat(d).toString())); } catch (e) { rej(e); }
+      });
+    });
+    r.on('error', rej); r.on('timeout', () => r.destroy(new Error('zaman aşımı')));
+    r.end(body ? JSON.stringify(body) : undefined);
+  });
+}
+let ghBusy = false;
+async function ghSync() {   // dosyayı okur; bizde olup dosyada olmayan varsa yazar
+  if (!GH_TOKEN || ghBusy) return;
+  ghBusy = true;
+  try {
+    const f = await gh();
+    const eski = f ? Buffer.from(f.content, 'base64').toString().split(/\s+/).map(norm).filter(u => ADRES.test(u) && u !== COORD) : [];
+    for (const u of eski) KNOWN.add(u);
+    if ([...KNOWN].some(u => ADRES.test(u) && !eski.includes(u)))
+      await gh({ message: 'sunucu listesi [skip render]', sha: f ? f.sha : undefined, content: Buffer.from([...KNOWN].filter(u => ADRES.test(u)).join('\n') + '\n').toString('base64') });
+  } catch (e) { console.log('GitHub listesi: ' + e.message); }
+  ghBusy = false;
+}
+function wake(hepsi) {   // istek göndermek uyuyan servisi kaldırır; kalkınca kendisi bildirim yapar
+  const up = new Set(nodes().map(n => n.url));
+  for (const u of KNOWN) {
+    if ((!hepsi && up.has(u)) || WAKING.has(u)) continue;
+    WAKING.add(u);
+    call(u, '/health', null, 90000).catch(() => {}).finally(() => WAKING.delete(u));
+  }
+}
+
 function record(b) {
   const url = norm(b && b.url);
   if (!/^https?:\/\/[a-z0-9.:-]{4,100}$/.test(url) || url === COORD) return null;
   let w = W.get(url);
   if (!w) { if (W.size >= 200) return null; w = { url, no: NEXT++, first: Date.now() }; W.set(url, w); }
+  if (!KNOWN.has(url)) { KNOWN.add(url); try { fs.mkdirSync(path.dirname(KNOWN_FILE), { recursive: true }); fs.writeFileSync(KNOWN_FILE, JSON.stringify([...KNOWN])); } catch (e) {} }
   w.name = String(b.name || '').slice(0, 40);
   w.seen = Date.now();
   w.rss = Math.max(0, +b.rss || 0);
@@ -186,6 +235,14 @@ function beat(getStats) {
 
 function init(getStats, hooks) {
   STATS = getStats; H = hooks;
+  if (ROLE === 'coord') {
+    ghSync().then(() => wake(true));                   // önce listeyi oku, sonra uyandır
+    setInterval(ghSync, 60000).unref();
+    setInterval(() => wake(true), 5 * 60000).unref();  // uyanık tut
+    setInterval(() => {                                // zorlanıyorsa uyuyanları hemen çağır
+      if (nodes().every(n => n.players >= BUSY_P || n.rss > RAM_MB * 1048576 * .7)) wake(false);
+    }, 30000).unref();
+  }
   if (ROLE !== 'solo' && !KEY) console.log('UYARI: KUP_CLUSTER_KEY yok, dağıtım kapalı.');
   console.log('Küp rolü: ' + ROLE + (ROLE === 'worker' ? ' (koordinatör ' + COORD + ')' : ''));
   if (ROLE !== 'worker') return;
