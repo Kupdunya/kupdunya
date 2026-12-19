@@ -77,6 +77,8 @@ body.playing .hudel{visibility:visible}
 .slot i{position:absolute;right:2px;bottom:0;font-style:normal;font-size:11px;color:#fff;text-shadow:0 1px 2px #000;font-weight:700}
 .slot .e,.sl .e{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:21px;pointer-events:none}
 .slot.sel{border-color:#fff;box-shadow:0 0 0 2px var(--accent)}
+.sl.picked{border-color:#fff;box-shadow:0 0 0 2px var(--accent),0 0 14px 4px var(--accent);animation:pickGlow .9s ease-in-out infinite alternate}
+@keyframes pickGlow{from{box-shadow:0 0 0 2px var(--accent),0 0 6px 1px var(--accent)}to{box-shadow:0 0 0 3px var(--accent),0 0 18px 6px var(--accent)}}
 .slot .holdBar,.sl .holdBar{position:absolute;left:2px;right:2px;bottom:-7px;height:4px;background:rgba(0,0,0,.75);border:1px solid rgba(255,255,255,.45);border-radius:2px;overflow:hidden;z-index:4;pointer-events:none;opacity:0;transition:opacity .08s}
 .slot .holdBar span,.sl .holdBar span{display:block;width:0;height:100%;background:linear-gradient(90deg,#35c759,#8cff57);box-shadow:0 0 5px #58ff70}
 .slot .durBar{position:absolute;left:3px;right:3px;bottom:2px;height:3px;background:rgba(0,0,0,.75);border:1px solid rgba(0,0,0,.8);border-radius:2px;overflow:hidden;z-index:3;pointer-events:none}
@@ -530,6 +532,7 @@ body.playing .hudel{visibility:visible}
     <div class="row"><span>Dokunma tipi</span><div class="grp" id="stTouch"></div></div>
     <p class="note">Hızlı koy · Basılı kır: dokunmak blok koyar/kullanır, basılı tutmak kademeli kırar. KIR/KOY düğmesi: düğme moduna göre kırar veya koyar.</p>
     <div class="row"><span>Kamera</span><div class="grp" id="stCam"></div></div>
+    <div class="row"><span>El</span><div class="grp" id="stHand"></div></div>
     <div class="row"><span>Ses efektleri</span><div class="grp" id="stSnd"></div></div>
     <div class="row"><span>Grafik efektleri (ışın, gölge, rüzgar)</span><div class="grp" id="stFx"></div></div>
     <div class="row"><span>FPS sayacı</span><div class="grp" id="stFps"></div></div>
@@ -1233,7 +1236,7 @@ function itemName(id){
   return '';
 }
 
-var HOT=[1,42,3,8,11,12,5,4];
+var HOT=[0,0,0,0,0,0,0,0];   /* yaratıcıda hotbar boş başlar */
 
 /* ---------- Prosedürel Doku Atlası (8x8 = 64 Doku Yuvası) ---------- */
 var TS=16,AT=32,EPS=.002;
@@ -3988,45 +3991,57 @@ function heldTorch(g,isCandle){
 function updateWorldHeld(){
   var id=surv?(slots[sel]?slots[sel].id:0):HOT[sel];
   var visible=state==='playing'&&cfg.cam!==0&&!!id&&!paused&&!invOpen,fpVisible=state==='playing'&&cfg.cam===0&&!!id&&!paused&&!invOpen;
-  worldHeld.visible=visible;fpHeld.visible=fpVisible;
-  fpHand.visible=state==='playing'&&cfg.cam===0&&!paused&&!invOpen;
-  if(!id){
-    if(!fpHand.children.length)heldBox(fpHand,.18,.55,.18,.2,-.3,0,0xc28a66);
-    return;
-  }
+  worldHeld.visible=visible;fpHeld.visible=fpVisible&&cfg.hand!==2;
+  fpHand.visible=state==='playing'&&cfg.cam===0&&!paused&&!invOpen&&cfg.hand!==2;
+  if(!id){fpArmBuild();return;}
   if(id===worldHeldId)return;
   worldHeldId=id;
   while(worldHeld.children.length){var old=worldHeld.children.pop();if(old.geometry)old.geometry.dispose();if(old.material&&!Array.isArray(old.material)&&old.material.dispose)old.material.dispose();}
-  var it=ITEMS[id],bd=B[id],tier=it&&it.tier||1,metal=tier>=4?0x55b8ff:(tier===3?0xc7d1d8:(tier===2?0xd5a52e:0x9b633b)),wood=0x6b3e20;
-  var iconStyle=!!(it&&(it.kind==='sword'||it.kind==='pick'||it.kind==='food'))||!!(bd&&(bd.torch||bd.candle));
-  if(iconStyle){
-    heldIcon(worldHeld,id);
-    /* Dışarıdan görünüş: eşya ele yakın, biraz küçük ve başa doğru 15° yatık. */
-    worldHeld.position.set(0,-.60,.20);
-    worldHeld.rotation.set(-.08,.12,-.262);
-  }else if(bd&&(bd.torch||bd.candle)){
-    heldTorch(worldHeld,!!bd.candle);
-  }else if(it&&it.kind==='sword'){
-	    heldBox(worldHeld,.12,.25,.12,0,-.22,0,wood);heldBox(worldHeld,.25,.72,.08,0,.22,0,metal);heldBox(worldHeld,.52,.1,.1,0,-.03,0,0x6e472b);worldHeld.rotation.set(-.55,.18,.14);
-  }else if(it&&it.kind==='pick'){
-    heldBox(worldHeld,.1,.9,.1,0,0,0,wood);heldBox(worldHeld,.72,.12,.12,0,.4,0,metal);heldBox(worldHeld,.42,.12,.12,-.22,.4,0,metal);worldHeld.rotation.set(-.35,0,-.5);
-  }else if(it&&it.kind==='axe'){
-    heldBox(worldHeld,.1,.9,.1,0,0,0,wood);heldBox(worldHeld,.34,.34,.1,.18,.36,0,metal);worldHeld.rotation.set(-.3,0,-.45);
-  }else if(it&&(it.kind==='shovel'||it.kind==='hoe')){
-    heldBox(worldHeld,.1,.9,.1,0,0,0,wood);heldBox(worldHeld,.34,.12,.12,0,.42,0,metal);worldHeld.rotation.set(-.3,0,-.35);
-	  }else if(bd&&!it){
-	    heldBlock(worldHeld,id);worldHeld.rotation.set(-.2,.12,.15);
-	  }else if(bd&&bd.tool){
-    heldBox(worldHeld,.42,.42,.42,0,0,0,0x9a7040);worldHeld.rotation.set(-.35,.2,.2);
-  }else{
-    heldBox(worldHeld,.34,.34,.34,0,0,0,0xc08a52);worldHeld.rotation.set(-.2,0,.15);
-  }
+  var it=ITEMS[id],bd=B[id];
+  var cube=!!(bd&&!it&&!bd.plant&&!bd.torch&&!bd.candle);
   while(fpHeld.children.length)fpHeld.remove(fpHeld.children[0]);
-  worldHeld.children.forEach(function(ch){fpHeld.add(ch.clone());});
-  while(fpHand.children.length)fpHand.remove(fpHand.children[0]);
-  heldBox(fpHand,.18,.55,.18,.2,-.3,0,0xc28a66);
-  if(iconStyle)fpHeld.rotation.set(0,.08,0);
-  else if(it&&it.kind==='sword')fpHeld.rotation.set(-.75,.2,1.571);
+  worldHeld.position.set(0,-.64,.24);heldFlat=false;
+  if(bd&&(bd.torch||bd.candle)){heldTorch(worldHeld,!!bd.candle);}
+  else if(cube){heldBlock(worldHeld,id);worldHeld.rotation.set(-.2,.5,.15);}
+  else{heldFlat=true;heldExtruded([worldHeld,fpHeld],id,.62);worldHeld.position.set(0,-.60,.20);worldHeld.rotation.set(-.08,.12,-.262);}
+  if(!heldFlat)worldHeld.children.forEach(function(ch){fpHeld.add(ch.clone());});
+  fpArmBuild();
+}
+var heldFlat=false,heldExCache={},heldExMat=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
+/* Minecraft gibi: ikonun her piksele hafif kalınlık verilmiş 3B eşya (kahverengi kutu / bozuk model yok) */
+function heldExtruded(targets,id,sz){
+  function put(geo){targets.forEach(function(g){g.add(new THREE.Mesh(geo,heldExMat));});}
+  if(heldExCache[id]){put(heldExCache[id]);return;}
+  var im=new Image();
+  im.onload=function(){
+    if(worldHeldId!==id)return;
+    var cv=document.createElement('canvas');cv.width=cv.height=16;var cx=cv.getContext('2d');cx.imageSmoothingEnabled=false;cx.drawImage(im,0,0,16,16);
+    var d=cx.getImageData(0,0,16,16).data,pos=[],col=[],ix=[],u=sz/16,th=u*1.2,x,y;
+    function op(a,b){return a>=0&&b>=0&&a<16&&b<16&&d[(b*16+a)*4+3]>40;}
+    function quad(p,c){var b=pos.length/3,k;for(k=0;k<4;k++){pos.push(p[k][0],p[k][1],p[k][2]);col.push(c[0],c[1],c[2]);}ix.push(b,b+1,b+2,b,b+2,b+3);}
+    for(y=0;y<16;y++)for(x=0;x<16;x++){
+      if(!op(x,y))continue;
+      var i4=(y*16+x)*4,c=[d[i4]/255,d[i4+1]/255,d[i4+2]/255],c2=[c[0]*.7,c[1]*.7,c[2]*.7];
+      var x0=(x-8)*u,x1=x0+u,y1=(8-y)*u,y0=y1-u,z0=-th/2,z1=th/2;
+      quad([[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],c);
+      quad([[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0]],c);
+      if(!op(x-1,y))quad([[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]],c2);
+      if(!op(x+1,y))quad([[x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1]],c2);
+      if(!op(x,y-1))quad([[x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0]],c2);
+      if(!op(x,y+1))quad([[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1]],c2);
+    }
+    var geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+    geo.setIndex(ix);heldExCache[id]=geo;put(geo);
+  };
+  im.src=getIconURL(id);
+}
+/* Birinci şahıs kolu: oyuncunun skinindeki kol dokusu (skin değişince kendiliğinden değişir) */
+function fpArmBuild(){
+  if(fpHand.children.length)return;
+  var g=new THREE.Group(),m=new THREE.Mesh(boxGeo(4,12,4,40,16,false,-6),pl.mat);
+  m.position.y=12*S;g.add(m);g.rotation.set(2.2,0,0);fpHand.add(g);
 }
 function applyActiveSkin(){
   getSkinCv(activeSkin,function(cv){
@@ -4151,15 +4166,14 @@ function updateHandAnim(dt){
   if(state!=='playing'){handWrap.hidden=true;return;}
 	  handWrap.hidden=true;
 		  if(cfg.cam===0){
-		    var fid=heldItemId(),fpi=ITEMS[fid],fbd=B[fid],ficon=!!(fpi&&(fpi.kind==='sword'||fpi.kind==='pick'||fpi.kind==='food'))||!!(fbd&&(fbd.torch||fbd.candle));
+		    var fid=heldItemId(),fbd=B[fid],hs=cfg.hand===1?-1:1,ficon=heldFlat||!!(fbd&&(fbd.torch||fbd.candle));
 		    var fp=Math.sin(performance.now()*.022),baseZ=ficon?0:-.22,baseX=ficon?0:.12;
 		    var swing=0;
 		    if(swingT>0){swingT=Math.max(0,swingT-dt);swing=Math.sin((1-swingT/.22)*Math.PI);}
-		    var miningSwing=mining.active?fp:0;
-		    fpHeld.rotation.z=baseZ-swing*.62-miningSwing*.16;
-		    fpHeld.rotation.x=baseX-swing*.38+(mining.active?Math.abs(fp)*.12:0);
-		    fpHand.rotation.z=baseZ-swing*.62-miningSwing*.16;
-		    fpHand.rotation.x=baseX-swing*.38+(mining.active?Math.abs(fp)*.12:0);
+		    var miningSwing=mining.active?fp:0,rz=hs*(baseZ-swing*.62-miningSwing*.16),rx=baseX-swing*.38+(mining.active?Math.abs(fp)*.12:0);
+		    fpHeld.position.x=fpHand.position.x=.5*hs;
+		    fpHeld.rotation.set(rx,hs*(heldFlat?-.45:-.18),rz);
+		    fpHand.rotation.set(rx,hs*-.18,rz);
 		    return;
 		  }
 	  handWrap.hidden=true;
@@ -4836,7 +4850,7 @@ var sel=0,hotbar=$('hotbar'),heldLabelT=0;
 HOT.forEach(function(id,i){
   var s=document.createElement('div');
   s.className='slot'+(i===0?' sel':'');
-  s.style.backgroundImage='url('+getIconURL(id)+')';
+  s.style.backgroundImage=id?'url('+getIconURL(id)+')':'none';
   s.innerHTML='<b>'+(i+1)+'</b><span class="durBar"><span></span></span><span class="holdBar"><span></span></span>';
   (function(slotEl,slotIndex){slotEl.addEventListener('pointerdown',function(e){e.preventDefault();select(slotIndex);startHotHold(slotEl,slotIndex,e.pointerId);});})(s,i);
   hotbar.appendChild(s);
@@ -4900,10 +4914,11 @@ function throwFromSlot(index){
   var id=surv?(slots[index]?slots[index].id:0):HOT[index];
   if(!id)return;
   var cp=Math.cos(P.pitch),dx=-Math.sin(P.yaw)*cp,dz=-Math.cos(P.yaw)*cp;
-  var x=P.x+dx*1.25,z=P.z+dz*1.25;
-  if(surv){var st=slots[index];if(!st||st.id!==id||st.n<1)return;st.n--;if(st.n<=0)slots[index]=null;refreshHotbar();drawStats();}
-  spawnDrop(id,1,x,P.y+1.35,z,{vx:dx*8.5,vy:4.2,vz:dz*8.5,delay:1.8});
-  buzz();sfx.pop();toast(itemName(id)+' ileri fırlatıldı.');saveGame();
+  var x=P.x+dx*1.25,z=P.z+dz*1.25,n=1;
+  if(surv){var st=slots[index];if(!st||st.id!==id||st.n<1)return;n=st.n;slots[index]=null;refreshHotbar();drawStats();}
+  else{n=isStackable(id)?64:1;HOT[index]=0;refreshHotbar();showHeldItemName();}
+  spawnDrop(id,n,x,P.y+1.35,z,{vx:dx*8.5,vy:4.2,vz:dz*8.5,delay:1.8});
+  buzz();sfx.pop();toast(itemName(id)+(n>1?' ×'+n:'')+' fırlatıldı.');saveGame();
 }
 function endHotHold(e,cancel){
   if(!hotHold)return;
@@ -6586,6 +6601,7 @@ function renderInv(){
   h+='</div>';
 
   body.innerHTML=h;body.style.touchAction=cursor?'none':'pan-y';
+  if(!cursor)invSrc=null;else if(invSrc){var pe=invSlotEl(invSrc.a,invSrc.i);if(pe)pe.classList.add('picked');}
   var rBtn=$('recToggleBtn');
   if(rBtn)rBtn.addEventListener('click',function(){showRecipes=!showRecipes;renderInv();});
 }
@@ -6676,6 +6692,19 @@ window.addEventListener('pointerup',function(e){
   if(!d.moved)tapSlot(d.a,d.i);
 });
 window.addEventListener('pointercancel',function(e){if(drag&&e.pointerId===drag.id){clearTimeout(drag.t);drag=null;}});
+var invSrc=null;
+function invSlotEl(a,i){return document.querySelector('.sl[data-a="'+a+'"][data-i="'+i+'"]');}
+var _tapSlot=tapSlot;
+tapSlot=function(a,i){
+  var e0=invSlotEl(a,i),r0=e0&&e0.getBoundingClientRect(),had=!!cursor,src=invSrc;
+  _tapSlot(a,i);
+  var e1=invSlotEl(a,i);
+  if(had&&src&&src.r&&e1&&e1.animate){   /* eşya eski yerinden süzülüp yeni yuvaya oturur */
+    var r1=e1.getBoundingClientRect();
+    e1.animate([{transform:'translate('+(src.r.left-r1.left)+'px,'+(src.r.top-r1.top)+'px) scale(1.3)',opacity:.7},{transform:'translate(0,0) scale(1.08)',offset:.7},{transform:'translate(0,0) scale(1)',opacity:1}],{duration:320,easing:'cubic-bezier(.2,.8,.3,1)'});
+  }
+  if(cursor){invSrc={a:a,i:i,r:r0};if(e1)e1.classList.add('picked');}else invSrc=null;
+};
 
 function openInv(m){
   if(performance.now()<invGuardUntil||state!=='playing'||paused||invOpen)return;
@@ -7159,6 +7188,7 @@ function setRd(v){cfg.rd=v;R=v;setFog();lastPC='';saveCfg();}
 ['stTouch','pTouch'].forEach(function(id){makeGroup(id,['mc','btn'],['Hızlı koy · Basılı kır','KIR/KOY düğmesi'],function(){return cfg.touch;},function(v){cfg.touch=v;saveCfg();applyTouch();});});
 makeGroup('stSens',[1,2,3,4,5],null,function(){return cfg.sens;},function(v){cfg.sens=v;saveCfg();});
 ['stCam','pCam'].forEach(function(id){makeGroup(id,[0,1,2],['1.','3.','Ön'],function(){return cfg.cam;},function(v){setCam(v);});});
+makeGroup('stHand',[0,1,2],['Sağ','Sol','Gizle'],function(){return cfg.hand||0;},function(v){cfg.hand=v;saveCfg();});
 ['stSnd','pSnd'].forEach(function(id){makeGroup(id,[true,false],['Açık','Kapalı'],function(){return cfg.snd;},function(v){cfg.snd=v;saveCfg();if(v)ensureAudio();});});
 makeGroup('stFx',[true,false],['Açık','Kapalı'],function(){return cfg.fx;},function(v){cfg.fx=v;saveCfg();});
 makeGroup('stFps',[true,false],['Açık','Kapalı'],function(){return cfg.fps;},function(v){cfg.fps=v;saveCfg();});
@@ -7954,6 +7984,7 @@ function loginOk(r){
   pid=r.me.id;pname=r.me.name;NET.token=r.token;NET.authed=true;store.set('kd_token',r.token);
   $('aPass').value=$('aPass2').value='';authErr('');
   if(r.acct)jset('kd_acct',r.acct);
+  if(r.full){var AS=achSt();ACHD.forEach(function(d){if(!AS.u[d[0]])AS.u[d[0]]=Date.now();});achSave();achUpdUI();}
   setNick();show('title');toast('Hoş geldin, '+pname+'!');syncBack();
 }
 function doAuth(){
@@ -8511,7 +8542,7 @@ function dbgFrame(dt){dbgT+=dt;if(dt>dbgMax)dbgMax=dt;if(dbgT>=1){dbgWorst=Math.
    Durum telefonda (hesap başına) tutulur. Sunucu açmak için ACH_NEED başarım gerekir (sunucu da kontrol eder).
    Tür: h=elinde bulundur (herhangi biri) · H=hepsini bulundur · b/B=blok kır (biri/hepsi) · k/K=mob öldür (biri/hepsi)
         E=ye · d=boyuta gir · s=sayaç (kills, mined, eats, dist, time, depth, height) · e=olay · M=diğer başarımlar */
-var ACH_NEED=50,ACHR=false,ACHS=null,ACHK='',achDirty=false,achT=0,achQ=[],achBusy=false,achLast={x:0,z:0,ok:false};
+var ACH_NEED=100,ACHR=false,ACHS=null,ACHK='',achDirty=false,achT=0,achQ=[],achBusy=false,achLast={x:0,z:0,ok:false};
 var ACH_LOGS=[5,43,22,156,160,164],ACH_PLANKS=[8,45,66,158,178,179,180,181],ACH_COOKED=[91,111,112,113,114,115,116],ACH_FOODS=[21,90,91,94,101,102,103,104,105,106,111,112,113,114,115,116,201,333,334,340,356],ACH_HOES=[130,131,132,133,134];
 var ACHD=[
  /* Başlangıç */
@@ -8719,7 +8750,7 @@ function achRender(){
     });
   });
 }
-function achOpen(){if(state==='playing'&&!paused)pauseGame();achRender();show('ach');}
+function achOpen(){if(state==='playing'&&!paused)pauseGame();show('settings');stTab('B');}   /* Başarımlar artık ağaç ekranını açar */
 SCRS.ach='sAch';
 $('bAch').addEventListener('click',achOpen);
 $('pAch').addEventListener('click',achOpen);
@@ -8841,7 +8872,7 @@ function stTab(t){
 }
 $('stTabA').addEventListener('click',function(){stTab('A');});
 $('stTabB').addEventListener('click',function(){stTab('B');});
-$('stBack2').addEventListener('click',function(){stTab('A');show('title');});
+$('stBack2').addEventListener('click',function(){stTab('A');show(state==='playing'?'pause':'title');});
 $('atZm').addEventListener('click',function(){atZoomBy(.8);});
 $('atZp').addEventListener('click',function(){atZoomBy(1.25);});
 $('bSet').addEventListener('click',function(){stTab('A');});

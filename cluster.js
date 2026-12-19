@@ -136,6 +136,7 @@ function record(b) {
   w.players = Math.max(0, b.players | 0);
   w.rooms = Math.max(0, b.rooms | 0);
   w.servers = Math.max(0, b.servers | 0);
+  w.build = String(b.build || '').slice(0, 12);
   w.pend = 0;
   if (Array.isArray(b.worlds)) {
     const have = new Set();
@@ -153,10 +154,10 @@ function record(b) {
 function status(getStats) {
   const now = Date.now(), list = [];
   const me = getStats();
-  list.push({ no: 0, name: 'koordinatör', url: SELF, up: true, players: me.players, rooms: me.rooms, servers: me.servers, mb: Math.round(me.rss / 1048576) });
+  list.push({ no: 0, name: 'koordinatör', url: SELF, up: true, players: me.players, rooms: me.rooms, servers: me.servers, mb: Math.round(me.rss / 1048576), build: me.build });
   for (const w of [...W.values()].sort((a, b) => a.no - b.no)) {
     list.push({ no: w.no, name: w.name, url: w.url, up: now - w.seen < STALE_MS, ago: Math.round((now - w.seen) / 1000),
-      players: w.players, rooms: w.rooms, servers: w.servers, mb: Math.round(w.rss / 1048576) });
+      players: w.players, rooms: w.rooms, servers: w.servers, mb: Math.round(w.rss / 1048576), build: w.build });
   }
   const up = list.filter(x => x.up);
   return { ram: RAM_MB, workers: list.length - 1, up: up.length - 1, players: up.reduce((a, x) => a + x.players, 0), list };
@@ -164,10 +165,10 @@ function status(getStats) {
 
 function page(st) {
   const rows = st.list.map(x => '<tr class="' + (x.up ? 'u' : 'd') + '"><td>' + (x.no ? '#' + x.no : 'K') + '</td><td><a href="' + esc(x.url) + '">' + esc(x.name || x.url.replace(/^https?:\/\//, '')) +
-    '</a></td><td>' + x.players + '</td><td>' + x.mb + '/' + st.ram + '</td><td>' + (x.up ? 'açık' : 'yok') + '</td></tr>').join('');
+    '</a></td><td>' + x.players + '</td><td>' + x.mb + '/' + st.ram + '</td><td>' + (x.up ? 'açık' : 'yok') + '</td><td>' + esc(x.build || '-') + '</td></tr>').join('');
   return '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="15"><title>Küp Dünya – Sunucular</title>' +
     '<style>body{font:15px system-ui;margin:16px;background:#111;color:#eee}table{width:100%;border-collapse:collapse}td,th{padding:8px 6px;border-bottom:1px solid #333;text-align:left}a{color:#8cf}.u td:last-child{color:#6d6}.d{opacity:.5}.d td:last-child{color:#f77}</style>' +
-    '<h3>Sunucular: ' + st.up + '/' + st.workers + ' işçi açık · ' + st.players + ' oyuncu</h3><table><tr><th>No</th><th>Ad</th><th>Oyuncu</th><th>RAM MB</th><th>Durum</th></tr>' + rows + '</table>';
+    '<h3>Sunucular: ' + st.up + '/' + st.workers + ' işçi açık · ' + st.players + ' oyuncu</h3><table><tr><th>No</th><th>Ad</th><th>Oyuncu</th><th>RAM MB</th><th>Durum</th><th>Sürüm</th></tr>' + rows + '</table>';
 }
 
 /* İstekleri karşılar; işlediyse true döner. */
@@ -182,7 +183,7 @@ function handle(req, res, u, getStats) {
       let b; try { b = JSON.parse(body); } catch (e) { res.writeHead(400); return res.end('bad'); }
       const w = record(b);
       if (!w) { res.writeHead(400); return res.end('bad'); }
-      res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: true, no: w.no }));
+      res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: true, no: w.no, epoch: H.epoch() }));
     });
     return true;
   }
@@ -228,7 +229,10 @@ function beat(getStats) {
   const body = JSON.stringify(Object.assign({ url: SELF, name: process.env.RENDER_SERVICE_NAME || '', worlds: H.list() }, getStats()));
   let url; try { url = new URL(COORD + '/cluster/hb'); } catch (e) { return; }
   const r = (url.protocol === 'https:' ? https : http).request(url, { method: 'POST', timeout: 15000,
-    headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), 'x-kup-key': KEY } }, res => res.resume());
+    headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), 'x-kup-key': KEY } }, res => {
+    const d = []; res.on('data', c => d.push(c));
+    res.on('end', () => { try { H.setEpoch(String(JSON.parse(Buffer.concat(d).toString()).epoch || '')); } catch (e) {} });
+  });
   r.on('error', () => {}); r.on('timeout', () => r.destroy());
   r.end(body);
 }

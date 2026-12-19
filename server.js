@@ -92,6 +92,38 @@ const CK = /^[EN]?-?\d+,-?\d+$/, CONTID = /^[fc][EN]?-?\d+,-?\d+,-?\d+$/, BOATID
 const str = (v, n) => (typeof v === 'string' ? v : '').slice(0, n);
 const hashA = (pass, salt) => new Promise((res, rej) => crypto.scrypt(String(pass), salt, 32, (e, k) => e ? rej(e) : res(k.toString('hex'))));
 const uid = () => 'u' + crypto.randomBytes(5).toString('hex') + Date.now().toString(36);
+
+/* ---- Tek seferlik hesap sıfırlama + sabit hesaplar: ayarlar Render ortam değişkenlerinde (şifre repoda durmaz) ----
+   KUP_EPOCH = herhangi bir etiket; değişince koordinatör tüm hesapları siler, eski telefon yedekleri geri yüklenemez.
+   KUP_SEED  = "eposta:ad:şifre;eposta:ad:şifre": her açılışta yoksa oluşturulur, tüm başarımlar açık gelir. */
+let EPOCH = process.env.KUP_EPOCH || '';
+const sha = x => crypto.createHash('sha256').update(x).digest('hex');
+function purge(keep) {   // keep(u) false dönenleri sil, indeksleri yeniden kur
+  for (const k in ACC) if (!keep(ACC[k])) delete ACC[k];
+  TOK.clear(); NAMEIX.clear(); IDIX.clear(); ACCN = 0;
+  for (const k in ACC) { idx(k, ACC[k]); ACCN++; }
+  mark('accounts');
+}
+if (CL.ROLE === 'coord' && EPOCH) {
+  let eski = ''; try { eski = fs.readFileSync(path.join(DATA_DIR, 'epoch.txt'), 'utf8'); } catch (e) {}
+  if (eski !== EPOCH) {
+    purge(() => false);
+    for (const k in LISTS) delete LISTS[k];
+    mark('lists');
+    try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(path.join(DATA_DIR, 'epoch.txt'), EPOCH); } catch (e) {}
+    console.log('Hesaplar sıfırlandı (KUP_EPOCH=' + EPOCH + ').');
+  }
+}
+if (CL.ROLE === 'coord') for (const sd of (process.env.KUP_SEED || '').split(';')) {
+  const [em, nm, pw] = sd.split(':').map(x => (x || '').trim()), email = (em || '').toLowerCase();
+  if (!email || !nm || !pw || ACC[email] || NAMEIX.has(nm.toLowerCase())) continue;
+  const salt = sha('kup-seed|' + email).slice(0, 24);   // sabit: yeniden kurulumda aynı hesap aynı kalır
+  hashA(pw, salt).then(hh => {
+    if (ACC[email] || NAMEIX.has(nm.toLowerCase())) return;
+    const u = ACC[email] = { id: 'u' + sha(email).slice(0, 10) + 'sd', name: nm, salt, hash: hh, tok: sha(salt + hh).slice(0, 32), ep: EPOCH, full: 1 };
+    ACCN++; idx(email, u); mark('accounts');
+  });
+}
 const clampN = (v, a, b) => Math.min(Math.max(+v || a, a), b);
 const num = (v) => (typeof v === 'number' && isFinite(v) ? v : 0);
 const DEFPOS = () => ({ x: 0, y: 80, z: 0, yaw: 0, pitch: 0, dim: 0 });
@@ -439,7 +471,7 @@ function handle(c, m) {
     const finish = (u, ek) => {
       if (!u.tok) { u.tok = newTok(); idx(ek, u); mark('accounts'); }
       c.me = { id: u.id, name: u.name }; c.authed = true;
-      ok(c, m, { me: c.me, token: u.tok, acct: { email: ek, id: u.id, name: u.name, salt: u.salt, hash: u.hash, tok: u.tok } });
+      ok(c, m, { me: c.me, token: u.tok, full: u.full ? 1 : 0, acct: { email: ek, id: u.id, name: u.name, salt: u.salt, hash: u.hash, tok: u.tok, ep: u.ep || '', full: u.full ? 1 : 0 } });
     };
     if (t === 'resume') {
       const tk = str(m.token, 64), ek = tk && TOK.get(tk), u = ek && ACC[ek];
@@ -459,7 +491,7 @@ function handle(c, m) {
         // şifre hesaplanırken başka biri aynı e-posta/adı almış olabilir: tekrar kontrol
         if (ACC[email]) return bad(c, m, 'Bu e-posta zaten kayıtlı.');
         if (NAMEIX.has(name.toLowerCase())) return bad(c, m, 'Bu oyuncu adı alınmış.');
-        const u = ACC[email] = { id: uid(), name, salt, hash: hh, tok: newTok() };
+        const u = ACC[email] = { id: uid(), name, salt, hash: hh, tok: newTok(), ep: EPOCH };
         ACCN++; idx(email, u);
         mark('accounts'); finish(u, email);
       }).catch(() => bad(c, m, 'Sunucu hatası.')).finally(() => { c.pa--; });
@@ -479,10 +511,11 @@ function handle(c, m) {
     const email = str(a.email, 120).toLowerCase(), name = str(a.name, 20).trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || !name || !/^u[0-9a-z]{10,30}$/.test(str(a.id, 40)) ||
         !/^[0-9a-f]{24}$/.test(str(a.salt, 40)) || !/^[0-9a-f]{64}$/.test(str(a.hash, 80)) || !/^[0-9a-f]{32}$/.test(str(a.tok, 40))) return bad(c, m, 'Geçersiz kayıt.');
+    if (EPOCH && str(a.ep, 60) !== EPOCH) return bad(c, m, 'Eski kayıt, tekrar giriş yap.');
     if (ACC[email]) return ok(c, m);
     if (ACCN > 20000) return bad(c, m, 'Kayıt şu an kapalı.');
     if (IDIX.has(a.id) || TOK.has(a.tok) || NAMEIX.has(name.toLowerCase())) return bad(c, m, 'Çakışma.');
-    const u = ACC[email] = { id: a.id, name, salt: a.salt, hash: a.hash, tok: a.tok };
+    const u = ACC[email] = { id: a.id, name, salt: a.salt, hash: a.hash, tok: a.tok, ep: str(a.ep, 60), full: a.full ? 1 : 0 };
     ACCN++; idx(email, u); mark('accounts');
     return ok(c, m);
   }
@@ -786,10 +819,11 @@ function loadPage() {
   PAGE = Buffer.from(d.replace('</head>', (CL.COORD ? '<meta name="coord" content="' + CL.COORD + '">' : '') + '<meta name="build" content="' + BUILD + '"></head>'));
   PAGEGZ = zlib.gzipSync(PAGE, { level: 9 });
 }
-const clStats = () => { let p = 0; for (const h in ROOMS) p += ROOMS[h].size; return { players: p, rooms: Object.keys(ROOMS).length, servers: Object.keys(SERVERS).length, rss: process.memoryUsage().rss }; };
+const clStats = () => { let p = 0; for (const h in ROOMS) p += ROOMS[h].size; return { players: p, rooms: Object.keys(ROOMS).length, servers: Object.keys(SERVERS).length, rss: process.memoryUsage().rss, build: BUILD }; };
 const server = http.createServer((req, res) => {
   const u = req.url.split('?')[0];
   if (u === '/health') { res.writeHead(200); return res.end('ok'); }
+  if (u === '/build') { res.writeHead(200, { 'Cache-Control': 'no-store' }); return res.end(BUILD); }
   if (u.startsWith('/cluster') && CL.handle(req, res, u, clStats)) return;
   if (u !== '/' && u !== '/index.html') { res.writeHead(404); return res.end('404'); }
   if (!PAGE) { try { loadPage(); } catch (e) { res.writeHead(404); return res.end('404'); } }
@@ -814,6 +848,11 @@ setInterval(flushPms, 100);
 if (SECRET === '') console.log('Uyarı: KUP_SECRET tanımlı değil; boş sunucuyu telefon bilgisiyle yeniden kurma imzasız çalışır.');
 
 CL.init(clStats, {
+  epoch: () => EPOCH,
+  setEpoch: e => {   // işçi: etiketi koordinatörden öğrenir, eskilerini siler
+    if (process.env.KUP_EPOCH || e === EPOCH) return;
+    EPOCH = e; if (e) purge(u => u.ep === e);
+  },
   has: h => !!SERVERS[h],
   online,
   list: () => Object.values(SERVERS).map(S => Object.assign(infoOf(S, ''), { ownerId: S.owner.id })),
