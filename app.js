@@ -466,6 +466,12 @@ function leaveRoom(c) {
 function handle(c, m) {
   if (!m || typeof m.t !== 'string') return;
   const t = m.t;
+  // --- geliştirici paneli: /panel şifresiyle alınan geçici anahtar, hesap gerekmez ---
+  if (t === 'dev') {
+    if (!devTokOk(str(m.tok, 80))) return bad(c, m, 'Panel anahtarı geçersiz. Sayfayı yenile ve şifreyle yeniden gir.');
+    c.me = { id: DEVID, name: 'Panel' }; c.authed = true; c.dev = true;
+    return ok(c, m, { me: c.me });
+  }
   // --- hesap ---
   if (t === 'reg' || t === 'login' || t === 'resume') {
     const finish = (u, ek) => {
@@ -540,7 +546,7 @@ function handle(c, m) {
       const label = str(m.label, 40).toLowerCase(), host = label + '.küp.me';
       if (!label) return bad(c, m, 'Adres geçersiz.');
       if (SERVERS[host] || far(host)) return bad(c, m, 'Bu adres zaten alınmış.');
-      if (myList().filter(x => SERVERS[x] && SERVERS[x].owner.id === me.id).length >= 5) return bad(c, m, 'En fazla 5 sunucu açabilirsin.');
+      if (!c.dev && myList().filter(x => SERVERS[x] && SERVERS[x].owner.id === me.id).length >= 5) return bad(c, m, 'En fazla 5 sunucu açabilirsin.');
       const S2 = SERVERS[host] = mkServer({ host, name: str(m.name, 60), desc: str(m.desc, 300), logo: str(m.logo, 20000), max: Math.min(Math.max(+m.max || 10, 1), MAXP),
         mode: str(m.mode, 20), type: str(m.type, 20), seed: m.seed, seedText: str(m.seedText, 60), owner: { id: me.id, name: me.name } });
       if (DELETED[host]) { delete DELETED[host]; mark('deleted'); }
@@ -825,8 +831,13 @@ const clStats = () => { let p = 0; for (const h in ROOMS) p += ROOMS[h].size; re
    Şifre: Render ortam değişkeni KUP_PANEL_PASS (boşluklar sayılmaz). Tanımlı değilse varsayılan kullanılır. */
 const PANEL_PASS = String(process.env.KUP_PANEL_PASS || '99099909').replace(/\s+/g, '');
 const PANEL_TOK = crypto.createHmac('sha256', PANEL_PASS).update('kup-panel-v1').digest('hex');
-const PANEL_TRY = new Map();   // ip -> {n, t}: 10 dakikada en çok 5 yanlış deneme
 const teq = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+const DEVID = 'udevpanel0001';   // panelin sahip kimliği (gerçek hesap değil)
+const DEV_SEC = process.env.KUP_CLUSTER_KEY || PANEL_PASS;   // işçilerle ortak anahtar: her makine aynı anahtarı doğrulayabilsin
+const devTokFor = b => crypto.createHmac('sha256', DEV_SEC).update('kup-dev|' + b).digest('hex');
+const devBucket = () => Math.floor(Date.now() / 21600000);   // 6 saatlik pencere
+const devTokOk = tk => /^[0-9a-f]{64}$/.test(tk) && (teq(tk, devTokFor(devBucket())) || teq(tk, devTokFor(devBucket() - 1)));
+const PANEL_TRY = new Map();   // ip -> {n, t}: 10 dakikada en çok 5 yanlış deneme
 const panelForm = msg => '<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Küp Dünya – Panel</title>' +
   '<style>html,body{margin:0;height:100%;background:#000;color:#33ff66;font:15px ui-monospace,Menlo,Consolas,monospace}form{display:flex;flex-direction:column;gap:10px;max-width:320px;margin:0 auto;padding:24px;box-sizing:border-box;height:100%;justify-content:center}' +
   'input,button{font:inherit;padding:12px;border-radius:6px;border:1px solid #1a5;background:#000;color:#aaffbb}button{background:#031;color:#5f8}.e{color:#ff5555;min-height:1.2em}</style></head><body>' +
@@ -856,6 +867,10 @@ function panelRoute(req, res) {
     return;
   }
   const m = /(?:^|;\s*)kup_panel=([0-9a-f]+)/.exec(req.headers.cookie || '');
+  if (req.url.split('?')[0] === '/panel/token') {
+    if (!m || !teq(m[1], PANEL_TOK)) { res.writeHead(401, hd); return res.end('{"err":"giris"}'); }
+    res.writeHead(200, Object.assign({}, hd, { 'Content-Type': 'application/json' })); return res.end(JSON.stringify({ tok: devTokFor(devBucket()) }));
+  }
   if (!m || !teq(m[1], PANEL_TOK)) { res.writeHead(200, hd); return res.end(panelForm('')); }
   try { const b = fs.readFileSync(path.join(PUB, 'panel.html')); res.writeHead(200, hd); res.end(b); }
   catch (e) { res.writeHead(404); res.end('404'); }
@@ -863,7 +878,7 @@ function panelRoute(req, res) {
 const server = http.createServer((req, res) => {
   const u = req.url.split('?')[0];
   if (u === '/health') { res.writeHead(200); return res.end('ok'); }
-  if (u === '/panel') return panelRoute(req, res);
+  if (u === '/panel' || u === '/panel/token') return panelRoute(req, res);
   if (u === '/build') { res.writeHead(200, { 'Cache-Control': 'no-store' }); return res.end(BUILD); }
   if (u.startsWith('/cluster') && CL.handle(req, res, u, clStats)) return;
   if (u !== '/' && u !== '/index.html') { res.writeHead(404); return res.end('404'); }

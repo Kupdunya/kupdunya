@@ -22,8 +22,6 @@ button:active{background:#052}
   <div id="out"></div>
   <div id="qk">
     <button data-c="/help">/help</button>
-    <button data-c="/login ">/login</button>
-    <button data-c="/register ">/register</button>
     <button data-c="/create ">/create</button>
     <button data-c="/list">/list</button>
     <button data-c="/sil ">/sil</button>
@@ -37,7 +35,7 @@ button:active{background:#052}
 'use strict';
 var COORD='https://kup-qydq.onrender.com';
 var SK='kup_panel_pending';
-var S={email:'',acct:null,token:'',me:null};
+var S={};
 var T={};
 var out=document.getElementById('out'),inp=document.getElementById('in');
 
@@ -78,10 +76,17 @@ function conn(url){
     };
   });
 }
+function devTok(){
+  return fetch('/panel/token',{cache:'no-store',credentials:'same-origin'}).then(function(r){
+    if(!r.ok)throw new Error('Panel oturumu bitti. Sayfayı yenileyip şifreyle tekrar gir.');
+    return r.json();
+  }).then(function(j){return j.tok;});
+}
 function authed(url){
-  return conn(url).then(function(C){
-    return C.req('restore',{acct:S.acct}).catch(function(){}).then(function(){return C.req('resume',{token:S.token});}).then(function(){return C;},function(e){C.close();throw e;});
-  });
+  return Promise.all([conn(url),devTok()]).then(function(a){
+    var C=a[0];
+    return C.req('dev',{tok:a[1]}).then(function(){return C;},function(e){C.close();throw e;});
+  },function(e){throw e;});
 }
 function logo(){
   try{
@@ -106,14 +111,12 @@ function done(host){
 function sweep(){
   var now=Date.now(),n=0;
   getP().forEach(function(p){
-    if(!S.me||p.owner!==S.me.id)return;
     n++;
     if(p.at<=now)del(p.host,true);else arm(p);
   });
   if(n)log(n+' kayıtlı sunucu denetleniyor (süresi dolanlar silinir).','d');
 }
 function del(host,auto){
-  if(!S.token){log('Önce giriş yap: /login eposta sifre','w');return Promise.resolve();}
   log((auto?'Süre doldu, siliniyor: ':'Siliniyor: ')+host,'w');
   return hostWs('/cluster/where?host='+encodeURIComponent(host)).then(authed).then(function(C){
     return C.req('srv.delete',{host:host}).then(function(){C.close();},function(e){C.close();throw e;});
@@ -142,28 +145,7 @@ function parseArgs(a){
   });
   return o;
 }
-function cmdLogin(a){
-  if(a.length<2){log('Kullanım: /login eposta sifre','w');return;}
-  log('Bağlanılıyor…','d');
-  conn(wsOf(COORD)).then(function(C){
-    return C.req('login',{email:a[0],pass:a.slice(1).join(' ')}).then(function(r){
-      C.close();S.email=a[0].toLowerCase();S.acct=r.acct;S.token=r.token;S.me=r.me;
-      log('Giriş yapıldı: '+r.me.name);sweep();
-    },function(e){C.close();throw e;});
-  }).catch(function(e){log('Giriş olmadı: '+e.message,'e');if(/yanl/i.test(e.message))log('Sunucu yeniden başladıysa hesaplar silinmiş olabilir. /register eposta ad sifre ile yeniden aç.','d');});
-}
-function cmdReg(a){
-  if(a.length<3){log('Kullanım: /register eposta ad sifre   (ad en çok 20 karakter, şifre en az 4)','w');return;}
-  log('Hesap açılıyor…','d');
-  conn(wsOf(COORD)).then(function(C){
-    return C.req('reg',{email:a[0],name:a[1],pass:a.slice(2).join(' ')}).then(function(r){
-      C.close();S.email=a[0].toLowerCase();S.acct=r.acct;S.token=r.token;S.me=r.me;
-      log('Hesap açıldı ve giriş yapıldı: '+r.me.name);sweep();
-    },function(e){C.close();throw e;});
-  }).catch(function(e){log('Hesap açılamadı: '+e.message,'e');});
-}
 function cmdCreate(a){
-  if(!S.token){log('Önce giriş yap: /login eposta sifre','w');return;}
   var o=parseArgs(a);
   if(o.pass)log('Not: oyun sunucularında giriş şifresi yok, "sifre" yok sayıldı.','w');
   var label=String(o.name||'').toLowerCase().replace(/\s+/g,'-');
@@ -176,15 +158,15 @@ function cmdCreate(a){
     var seed=(Math.random()*1e9)|0;
     return C.req('srv.create',{label:label,name:label,desc:'Test sunucusu (panel), '+min+' dk',logo:logo(),max:10,mode:'survival',type:'normal',seed:seed,seedText:String(seed)}).then(function(r){C.close();return r;},function(e){C.close();throw e;});
   }).then(function(r){
-    var h=r.info.host,p={host:h,owner:S.me.id,at:Date.now()+min*60000};
+    var h=r.info.host,p={host:h,at:Date.now()+min*60000};
     var l=getP().filter(function(x){return x.host!==h;});l.push(p);setP(l);arm(p);
     log('Açıldı: '+h);
     log(min+' dk sonra silinecek. Oyunda adresle ekleyip girebilirsin.','d');
-    log('Sayfayı kapatırsan silme durur; tekrar /login yapınca süresi dolanlar silinir.','d');
+    log('Sayfayı kapatırsan silme durur; paneli tekrar açınca süresi dolanlar silinir.','d');
   }).catch(function(e){log('Açılamadı: '+e.message,'e');});
 }
 function cmdList(){
-  var l=getP().filter(function(p){return !S.me||p.owner===S.me.id;});
+  var l=getP();
   if(!l.length){log('Panelden açılmış sunucu yok.','d');return;}
   l.forEach(function(p){
     var s=Math.round((p.at-Date.now())/1000);
@@ -198,29 +180,24 @@ function cmdDel(a){
 }
 function help(){
   log('KOMUTLAR','c');
-  log('/login eposta sifre        hesapla giriş (koordinatör)');
-  log('/register eposta ad sifre  yeni hesap aç (sunucu yeniden başlayınca hesaplar silinir)');
   log('/create ad dk             geçici sunucu aç, dk sonra silinir');
   log('   ör: /create test1 30   ya da   /create ad:test1 sure:30');
   log('/list                     açık geçici sunucular ve kalan süre');
-  log('/sil ad                   hemen sil (sadece sahibi siler)');
+  log('/sil ad                   hemen sil');
   log('/coord adres              koordinatör adresini değiştir');
-  log('/logout   /clear   /help');
-  log('Not: oyun sunucularında giriş şifresi yok. Süre 1-1440 dk.','d');
+  log('/clear   /help');
+  log('Giriş gerekmez: panel şifresi yeterli. Süre 1-1440 dk.','d');
 }
 function run(line){
   line=line.trim();if(!line)return;
-  log('> '+(/^\/(login|register|kayit|kayıt)\s/i.test(line)?line.split(/\s+/)[0]+' '+(line.split(/\s+/)[1]||'')+' ••••':line),'c');
+  log('> '+line,'c');
   if(line[0]!=='/'){log('Komut / ile başlamalı. /help yaz.','w');return;}
   var p=line.slice(1).split(/\s+/),c=p.shift().toLowerCase();
   if(c==='help'||c==='yardim'||c==='yardım')help();
-  else if(c==='login'||c==='giris'||c==='giriş')cmdLogin(p);
-  else if(c==='register'||c==='kayit'||c==='kayıt')cmdReg(p);
   else if(c==='create'||c==='crate'||c==='olustur'||c==='oluştur')cmdCreate(p);
   else if(c==='list'||c==='liste')cmdList();
   else if(c==='sil'||c==='delete'||c==='del')cmdDel(p);
   else if(c==='coord'){if(!/^https?:\/\//i.test(p[0]||'')){log('Kullanım: /coord https://adres','w');return;}COORD=p[0].replace(/\/+$/,'');log('Koordinatör: '+COORD);}
-  else if(c==='logout'||c==='cikis'||c==='çıkış'){for(var k in T)clearTimeout(T[k]);T={};S={email:'',acct:null,token:'',me:null};log('Çıkış yapıldı.');}
   else if(c==='clear'||c==='temizle')out.textContent='';
   else log('Bilinmeyen komut. /help yaz.','w');
 }
@@ -228,7 +205,8 @@ document.getElementById('go').addEventListener('click',function(){var v=inp.valu
 inp.addEventListener('keydown',function(e){if(e.key==='Enter'){var v=inp.value;inp.value='';run(v);}});
 document.getElementById('qk').addEventListener('click',function(e){var c=e.target.getAttribute&&e.target.getAttribute('data-c');if(!c)return;if(c.slice(-1)===' '){inp.value=c;inp.focus();}else run(c);});
 log('Küp Dünya komut paneli','c');
-log('Başlamak için: /login eposta sifre   (yardım: /help)','d');
+log('Örnek: /create test1 30   (yardım: /help)','d');
+sweep();
 </script>
 </body>
 </html>
