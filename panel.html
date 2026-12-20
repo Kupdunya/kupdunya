@@ -23,6 +23,7 @@ button:active{background:#052}
   <div id="qk">
     <button data-c="/help">/help</button>
     <button data-c="/login ">/login</button>
+    <button data-c="/register ">/register</button>
     <button data-c="/create ">/create</button>
     <button data-c="/list">/list</button>
     <button data-c="/sil ">/sil</button>
@@ -149,7 +150,17 @@ function cmdLogin(a){
       C.close();S.email=a[0].toLowerCase();S.acct=r.acct;S.token=r.token;S.me=r.me;
       log('Giriş yapıldı: '+r.me.name);sweep();
     },function(e){C.close();throw e;});
-  }).catch(function(e){log('Giriş olmadı: '+e.message,'e');});
+  }).catch(function(e){log('Giriş olmadı: '+e.message,'e');if(/yanl/i.test(e.message))log('Sunucu yeniden başladıysa hesaplar silinmiş olabilir. /register eposta ad sifre ile yeniden aç.','d');});
+}
+function cmdReg(a){
+  if(a.length<3){log('Kullanım: /register eposta ad sifre   (ad en çok 20 karakter, şifre en az 4)','w');return;}
+  log('Hesap açılıyor…','d');
+  conn(wsOf(COORD)).then(function(C){
+    return C.req('reg',{email:a[0],name:a[1],pass:a.slice(2).join(' ')}).then(function(r){
+      C.close();S.email=a[0].toLowerCase();S.acct=r.acct;S.token=r.token;S.me=r.me;
+      log('Hesap açıldı ve giriş yapıldı: '+r.me.name);sweep();
+    },function(e){C.close();throw e;});
+  }).catch(function(e){log('Hesap açılamadı: '+e.message,'e');});
 }
 function cmdCreate(a){
   if(!S.token){log('Önce giriş yap: /login eposta sifre','w');return;}
@@ -188,6 +199,7 @@ function cmdDel(a){
 function help(){
   log('KOMUTLAR','c');
   log('/login eposta sifre        hesapla giriş (koordinatör)');
+  log('/register eposta ad sifre  yeni hesap aç (sunucu yeniden başlayınca hesaplar silinir)');
   log('/create ad dk             geçici sunucu aç, dk sonra silinir');
   log('   ör: /create test1 30   ya da   /create ad:test1 sure:30');
   log('/list                     açık geçici sunucular ve kalan süre');
@@ -198,11 +210,12 @@ function help(){
 }
 function run(line){
   line=line.trim();if(!line)return;
-  log('> '+(/^\/login\s/i.test(line)?'/login '+(line.split(/\s+/)[1]||'')+' ••••':line),'c');
+  log('> '+(/^\/(login|register|kayit|kayıt)\s/i.test(line)?line.split(/\s+/)[0]+' '+(line.split(/\s+/)[1]||'')+' ••••':line),'c');
   if(line[0]!=='/'){log('Komut / ile başlamalı. /help yaz.','w');return;}
   var p=line.slice(1).split(/\s+/),c=p.shift().toLowerCase();
   if(c==='help'||c==='yardim'||c==='yardım')help();
   else if(c==='login'||c==='giris'||c==='giriş')cmdLogin(p);
+  else if(c==='register'||c==='kayit'||c==='kayıt')cmdReg(p);
   else if(c==='create'||c==='crate'||c==='olustur'||c==='oluştur')cmdCreate(p);
   else if(c==='list'||c==='liste')cmdList();
   else if(c==='sil'||c==='delete'||c==='del')cmdDel(p);
