@@ -114,7 +114,7 @@ if (CL.ROLE === 'coord' && EPOCH) {
     console.log('Hesaplar sıfırlandı (KUP_EPOCH=' + EPOCH + ').');
   }
 }
-if (CL.ROLE === 'coord') for (const sd of (process.env.KUP_SEED || 'bot1@kup.me:bot1:990909').split(';')) {
+if (CL.ROLE === 'coord') for (const sd of (process.env.KUP_SEED || '').split(';')) {
   const [em, nm, pw] = sd.split(':').map(x => (x || '').trim()), email = (em || '').toLowerCase();
   if (!email || !nm || !pw || ACC[email] || NAMEIX.has(nm.toLowerCase())) continue;
   const salt = sha('kup-seed|' + email).slice(0, 24);   // sabit: yeniden kurulumda aynı hesap aynı kalır
@@ -823,6 +823,7 @@ const clStats = () => { let p = 0; for (const h in ROOMS) p += ROOMS[h].size; re
 const server = http.createServer((req, res) => {
   const u = req.url.split('?')[0];
   if (u === '/health') { res.writeHead(200); return res.end('ok'); }
+  if (u === '/panel') { try { const b = fs.readFileSync(path.join(PUB, 'panel.html')); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }); return res.end(b); } catch (e) { res.writeHead(404); return res.end('404'); } }
   if (u === '/build') { res.writeHead(200, { 'Cache-Control': 'no-store' }); return res.end(BUILD); }
   if (u.startsWith('/cluster') && CL.handle(req, res, u, clStats)) return;
   if (u !== '/' && u !== '/index.html') { res.writeHead(404); return res.end('404'); }

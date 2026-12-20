@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Küp Dünya – Komut Paneli</title>
+<style>
+html,body{margin:0;height:100%;background:#000;color:#33ff66;font:14px/1.45 ui-monospace,Menlo,Consolas,monospace}
+#app{display:flex;flex-direction:column;height:100%}
+#out{flex:1;overflow-y:auto;padding:10px;-webkit-overflow-scrolling:touch}
+#out div{white-space:pre-wrap;word-break:break-word;margin:0 0 2px}
+.e{color:#ff5555}.w{color:#ffcc33}.d{color:#6f9f7f}.c{color:#8ff}
+#qk{display:flex;gap:6px;padding:6px 8px;overflow-x:auto;border-top:1px solid #0a3}
+#bar{display:flex;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));background:#010}
+#in{flex:1;min-width:0;background:#000;color:#aaffbb;border:1px solid #1a5;border-radius:6px;padding:10px;font:inherit}
+button{background:#031;color:#5f8;border:1px solid #1a5;border-radius:6px;padding:8px 12px;font:inherit;white-space:nowrap}
+button:active{background:#052}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="out"></div>
+  <div id="qk">
+    <button data-c="/help">/help</button>
+    <button data-c="/login ">/login</button>
+    <button data-c="/create ">/create</button>
+    <button data-c="/list">/list</button>
+    <button data-c="/sil ">/sil</button>
+  </div>
+  <div id="bar">
+    <input id="in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="/help" enterkeyhint="send">
+    <button id="go">Çalıştır</button>
+  </div>
+</div>
+<script>
+'use strict';
+var COORD='https://kup-qydq.onrender.com';
+var SK='kup_panel_pending';
+var S={email:'',acct:null,token:'',me:null};
+var T={};
+var out=document.getElementById('out'),inp=document.getElementById('in');
+
+function log(txt,cls){var d=document.createElement('div');if(cls)d.className=cls;d.textContent=txt;out.appendChild(d);out.scrollTop=out.scrollHeight;}
+function wsOf(u){return String(u).replace(/^http/i,'ws').replace(/\/+$/,'')+'/ws';}
+function getP(){try{return JSON.parse(localStorage.getItem(SK)||'[]')||[];}catch(e){return [];}}
+function setP(l){try{localStorage.setItem(SK,JSON.stringify(l));}catch(e){}}
+function jget(path){return fetch(COORD+path,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('Rehber yanıt vermedi ('+r.status+').');return r.json();});}
+function hostWs(path){return jget(path).then(function(j){return j&&j.ws&&/^wss?:\/\//i.test(j.ws)?j.ws:wsOf(COORD);});}
+
+function conn(url){
+  return new Promise(function(res,rej){
+    var ws,opened=false,seq=1,reqs={};
+    try{ws=new WebSocket(url);}catch(e){return rej(new Error('Adres geçersiz.'));}
+    var tm=setTimeout(function(){if(!opened){try{ws.close();}catch(e){}}},60000);
+    var C={
+      close:function(){try{ws.onclose=null;ws.close();}catch(e){}},
+      req:function(t,d){
+        return new Promise(function(ok,bad){
+          var id=seq++,o={id:id,t:t};for(var k in d)o[k]=d[k];
+          reqs[id]={ok:ok,bad:bad};
+          try{ws.send(JSON.stringify(o));}catch(e){delete reqs[id];return bad(new Error('Bağlantı yok.'));}
+          setTimeout(function(){if(reqs[id]){delete reqs[id];bad(new Error('Sunucu yanıt vermedi.'));}},30000);
+        });
+      }
+    };
+    ws.onopen=function(){opened=true;clearTimeout(tm);res(C);};
+    ws.onmessage=function(ev){
+      var m;try{m=JSON.parse(ev.data);}catch(e){return;}
+      if(m&&m.id!==undefined&&reqs[m.id]){var q=reqs[m.id];delete reqs[m.id];if(m.ok)q.ok(m);else q.bad(new Error(m.err||'Hata'));}
+    };
+    ws.onerror=function(){};
+    ws.onclose=function(){
+      clearTimeout(tm);
+      if(!opened)rej(new Error('Sunucuya bağlanılamadı. Uyuyor olabilir, tekrar dene.'));
+      for(var k in reqs)reqs[k].bad(new Error('Bağlantı koptu.'));
+      reqs={};
+    };
+  });
+}
+function authed(url){
+  return conn(url).then(function(C){
+    return C.req('restore',{acct:S.acct}).catch(function(){}).then(function(){return C.req('resume',{token:S.token});}).then(function(){return C;},function(e){C.close();throw e;});
+  });
+}
+function logo(){
+  try{
+    var c=document.createElement('canvas');c.width=c.height=16;var x=c.getContext('2d'),r=7;
+    for(var j=0;j<16;j++)for(var i=0;i<16;i++){
+      r=(r*1103515245+12345)&0x7fffffff;var n=(r>>16)&7;var top=j<4||(j===4&&(i+n)%3===0);
+      x.fillStyle=top?'hsl(100,'+(45+n*2)+'%,'+(34+n*2)+'%)':'hsl(28,'+(35+n*2)+'%,'+(30+n*2)+'%)';x.fillRect(i,j,1,1);
+    }
+    return c.toDataURL('image/png');
+  }catch(e){return '';}
+}
+
+/* ---- silme zamanlayıcıları ---- */
+function arm(p){
+  if(T[p.host])clearTimeout(T[p.host]);
+  T[p.host]=setTimeout(function(){del(p.host,true);},Math.max(0,p.at-Date.now()));
+}
+function done(host){
+  if(T[host]){clearTimeout(T[host]);delete T[host];}
+  setP(getP().filter(function(p){return p.host!==host;}));
+}
+function sweep(){
+  var now=Date.now(),n=0;
+  getP().forEach(function(p){
+    if(!S.me||p.owner!==S.me.id)return;
+    n++;
+    if(p.at<=now)del(p.host,true);else arm(p);
+  });
+  if(n)log(n+' kayıtlı sunucu denetleniyor (süresi dolanlar silinir).','d');
+}
+function del(host,auto){
+  if(!S.token){log('Önce giriş yap: /login eposta sifre','w');return Promise.resolve();}
+  log((auto?'Süre doldu, siliniyor: ':'Siliniyor: ')+host,'w');
+  return hostWs('/cluster/where?host='+encodeURIComponent(host)).then(authed).then(function(C){
+    return C.req('srv.delete',{host:host}).then(function(){C.close();},function(e){C.close();throw e;});
+  }).then(function(){done(host);log('Silindi: '+host);},function(e){
+    if(/bulunamad/i.test(e.message)){done(host);log('Zaten yok, listeden çıkarıldı: '+host,'d');}
+    else log('Silinemedi ('+host+'): '+e.message,'e');
+  });
+}
+
+/* ---- komutlar ---- */
+function parseArgs(a){
+  var o={name:'',min:NaN,pass:''},pos=[];
+  for(var i=0;i<a.length;i++){
+    var t=a[i],m=/^(ad|name|sifre|şifre|sure|süre|dk):(.*)$/i.exec(t);
+    if(m){
+      var v=m[2];if(v===''&&i+1<a.length)v=a[++i];
+      var k=m[1].toLowerCase();
+      if(k==='ad'||k==='name')o.name=v;
+      else if(k==='sifre'||k==='şifre')o.pass=v;
+      else o.min=parseFloat(v);
+    }else pos.push(t);
+  }
+  pos.forEach(function(t){
+    if(!o.name&&!/^\d+$/.test(t))o.name=t;
+    else if(isNaN(o.min)&&/^\d+(\.\d+)?$/.test(t))o.min=parseFloat(t);
+  });
+  return o;
+}
+function cmdLogin(a){
+  if(a.length<2){log('Kullanım: /login eposta sifre','w');return;}
+  log('Bağlanılıyor…','d');
+  conn(wsOf(COORD)).then(function(C){
+    return C.req('login',{email:a[0],pass:a.slice(1).join(' ')}).then(function(r){
+      C.close();S.email=a[0].toLowerCase();S.acct=r.acct;S.token=r.token;S.me=r.me;
+      log('Giriş yapıldı: '+r.me.name);sweep();
+    },function(e){C.close();throw e;});
+  }).catch(function(e){log('Giriş olmadı: '+e.message,'e');});
+}
+function cmdCreate(a){
+  if(!S.token){log('Önce giriş yap: /login eposta sifre','w');return;}
+  var o=parseArgs(a);
+  if(o.pass)log('Not: oyun sunucularında giriş şifresi yok, "sifre" yok sayıldı.','w');
+  var label=String(o.name||'').toLowerCase().replace(/\s+/g,'-');
+  if(!/^[a-z0-9][a-z0-9-]{1,22}[a-z0-9]$/.test(label)){log('Ad 3-24 karakter olmalı: harf, rakam ve tire. Örnek: /create test1 30','w');return;}
+  var min=isNaN(o.min)?30:o.min;
+  if(min<1||min>1440){log('Süre 1-1440 dakika olmalı.','w');return;}
+  var host=label+'.küp.me';
+  log('Sunucu seçiliyor…','d');
+  hostWs('/cluster/assign?host='+encodeURIComponent(host)).then(authed).then(function(C){
+    var seed=(Math.random()*1e9)|0;
+    return C.req('srv.create',{label:label,name:label,desc:'Test sunucusu (panel), '+min+' dk',logo:logo(),max:10,mode:'survival',type:'normal',seed:seed,seedText:String(seed)}).then(function(r){C.close();return r;},function(e){C.close();throw e;});
+  }).then(function(r){
+    var h=r.info.host,p={host:h,owner:S.me.id,at:Date.now()+min*60000};
+    var l=getP().filter(function(x){return x.host!==h;});l.push(p);setP(l);arm(p);
+    log('Açıldı: '+h);
+    log(min+' dk sonra silinecek. Oyunda adresle ekleyip girebilirsin.','d');
+    log('Sayfayı kapatırsan silme durur; tekrar /login yapınca süresi dolanlar silinir.','d');
+  }).catch(function(e){log('Açılamadı: '+e.message,'e');});
+}
+function cmdList(){
+  var l=getP().filter(function(p){return !S.me||p.owner===S.me.id;});
+  if(!l.length){log('Panelden açılmış sunucu yok.','d');return;}
+  l.forEach(function(p){
+    var s=Math.round((p.at-Date.now())/1000);
+    log(p.host+'  '+(s>0?Math.floor(s/60)+' dk '+(s%60)+' sn kaldı':'süresi doldu (silinecek)'));
+  });
+}
+function cmdDel(a){
+  var n=(a[0]||'').toLowerCase().trim();
+  if(!n){log('Kullanım: /sil ad','w');return;}
+  del(n.indexOf('.')<0?n+'.küp.me':n,false);
+}
+function help(){
+  log('KOMUTLAR','c');
+  log('/login eposta sifre        hesapla giriş (koordinatör)');
+  log('/create ad dk             geçici sunucu aç, dk sonra silinir');
+  log('   ör: /create test1 30   ya da   /create ad:test1 sure:30');
+  log('/list                     açık geçici sunucular ve kalan süre');
+  log('/sil ad                   hemen sil (sadece sahibi siler)');
+  log('/coord adres              koordinatör adresini değiştir');
+  log('/logout   /clear   /help');
+  log('Not: oyun sunucularında giriş şifresi yok. Süre 1-1440 dk.','d');
+}
+function run(line){
+  line=line.trim();if(!line)return;
+  log('> '+(/^\/login\s/i.test(line)?'/login '+(line.split(/\s+/)[1]||'')+' ••••':line),'c');
+  if(line[0]!=='/'){log('Komut / ile başlamalı. /help yaz.','w');return;}
+  var p=line.slice(1).split(/\s+/),c=p.shift().toLowerCase();
+  if(c==='help'||c==='yardim'||c==='yardım')help();
+  else if(c==='login'||c==='giris'||c==='giriş')cmdLogin(p);
+  else if(c==='create'||c==='crate'||c==='olustur'||c==='oluştur')cmdCreate(p);
+  else if(c==='list'||c==='liste')cmdList();
+  else if(c==='sil'||c==='delete'||c==='del')cmdDel(p);
+  else if(c==='coord'){if(!/^https?:\/\//i.test(p[0]||'')){log('Kullanım: /coord https://adres','w');return;}COORD=p[0].replace(/\/+$/,'');log('Koordinatör: '+COORD);}
+  else if(c==='logout'||c==='cikis'||c==='çıkış'){for(var k in T)clearTimeout(T[k]);T={};S={email:'',acct:null,token:'',me:null};log('Çıkış yapıldı.');}
+  else if(c==='clear'||c==='temizle')out.textContent='';
+  else log('Bilinmeyen komut. /help yaz.','w');
+}
+document.getElementById('go').addEventListener('click',function(){var v=inp.value;inp.value='';run(v);inp.focus();});
+inp.addEventListener('keydown',function(e){if(e.key==='Enter'){var v=inp.value;inp.value='';run(v);}});
+document.getElementById('qk').addEventListener('click',function(e){var c=e.target.getAttribute&&e.target.getAttribute('data-c');if(!c)return;if(c.slice(-1)===' '){inp.value=c;inp.focus();}else run(c);});
+log('Küp Dünya komut paneli','c');
+log('Başlamak için: /login eposta sifre   (yardım: /help)','d');
+</script>
+</body>
+</html>

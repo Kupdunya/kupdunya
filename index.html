@@ -7984,12 +7984,12 @@ function loginOk(r){
   pid=r.me.id;pname=r.me.name;NET.token=r.token;NET.authed=true;store.set('kd_token',r.token);
   $('aPass').value=$('aPass2').value='';authErr('');
   if(r.acct)jset('kd_acct',r.acct);
-  if(r.full){var AS=achSt();ACHD.forEach(function(d){if(!AS.u[d[0]])AS.u[d[0]]=Date.now();});achSave();achUpdUI();}
+  if(r.full||(r.acct&&/@kup\.me$/i.test(r.acct.email||''))){var AS=achSt();ACHD.forEach(function(d){if(!AS.u[d[0]])AS.u[d[0]]=Date.now();});achSave();achUpdUI();}
   setNick();show('title');toast('Hoş geldin, '+pname+'!');syncBack();
 }
 function doAuth(){
   if(authBusy)return;
-  if($('aEmail').value.trim()==='99099909'){pid='dev';pname='Geliştirici';NET.authed=false;authErr('');setNick();show('title');toast('Geliştirici girişi (oturumsuz)');return;}
+  if($('aEmail').value.trim()==='99099909'){pid='dev';pname='Geliştirici';NET.authed=false;authErr('');var AD=achSt();ACHD.forEach(function(d){if(!AD.u[d[0]])AD.u[d[0]]=Date.now();});achSave();achUpdUI();setNick();show('title');toast('Geliştirici girişi (oturumsuz)');return;}
   var email=$('aEmail').value.trim().toLowerCase(),pw=$('aPass').value,url=normUrl($('aUrl').value);
   if(!url){authErr('Oyun sunucusu adresini yaz.');return;}
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){authErr('Geçerli bir e-posta yaz.');return;}
