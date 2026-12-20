@@ -114,7 +114,7 @@ if (CL.ROLE === 'coord' && EPOCH) {
     console.log('Hesaplar sıfırlandı (KUP_EPOCH=' + EPOCH + ').');
   }
 }
-if (CL.ROLE === 'coord') for (const sd of (process.env.KUP_SEED || '').split(';')) {
+if (CL.ROLE === 'coord') for (const sd of (process.env.KUP_SEED || 'bot1@kup.me:bot1:990909').split(';')) {
   const [em, nm, pw] = sd.split(':').map(x => (x || '').trim()), email = (em || '').toLowerCase();
   if (!email || !nm || !pw || ACC[email] || NAMEIX.has(nm.toLowerCase())) continue;
   const salt = sha('kup-seed|' + email).slice(0, 24);   // sabit: yeniden kurulumda aynı hesap aynı kalır
