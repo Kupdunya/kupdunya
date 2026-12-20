@@ -245,14 +245,17 @@ body.playing .hudel{visibility:visible}
 .dot.on{background:#5f5}
 .sc{flex:none;margin-left:auto;font-size:14px;color:#ddd;padding-left:8px}
 #srvTag{position:fixed;z-index:4;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);padding:3px 10px;background:rgba(12,18,24,.6);border:1px solid rgba(255,255,255,.25);border-radius:4px;font-size:13px;pointer-events:none;white-space:nowrap;max-width:46vw;overflow:hidden;text-overflow:ellipsis}
-.chatBtn{left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(72px + env(safe-area-inset-bottom,0px));height:38px;padding:0 12px;border-radius:7px;font-size:14px}
-#chatBox{position:fixed;z-index:12;left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(118px + env(safe-area-inset-bottom,0px));width:min(370px,calc(100vw - 24px));max-height:min(52vh,430px);display:flex;flex-direction:column;gap:6px;padding:8px;background:rgba(8,12,18,.86);border:2px solid rgba(255,255,255,.35);border-radius:8px;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);touch-action:pan-y;overscroll-behavior:contain}
-#chatLog{min-height:42px;max-height:280px;overflow-y:auto;display:flex;flex-direction:column;gap:3px;scrollbar-width:thin}
-.chatMsg{font:13px/1.35 var(--pix);color:#f4f6f2;word-break:break-word;text-shadow:0 1px 2px #000}
-.chatMsg b{color:#ffcf70}.chatMsg time{color:#aaa;font-size:10px;margin-left:5px}
-#chatForm{display:flex;gap:5px;touch-action:auto}.chatInput{flex:1;min-width:0;height:36px;padding:0 8px;font:14px var(--pix);color:#fff;background:#10151d;border:2px solid #68717c;border-radius:3px;user-select:text;-webkit-user-select:text;touch-action:auto;ime-mode:active}
-.chatInput:focus{outline:2px solid var(--accent);outline-offset:1px}.chatSend{width:72px;height:36px;font:700 13px var(--pix);color:#fff;background:#3b7137;border:2px solid #000;cursor:pointer}
-@media(max-width:560px){#chatBox{bottom:calc(118px + env(safe-area-inset-bottom,0px));max-height:46vh}.chatBtn{bottom:calc(70px + env(safe-area-inset-bottom,0px))}}
+#chatBtn{top:calc(160px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px))}
+#chatBox{position:fixed;z-index:12;top:calc(210px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));width:min(290px,calc(100vw - 20px));padding:6px;background:rgba(8,12,18,.88);border:2px solid rgba(255,255,255,.35);border-radius:8px;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);touch-action:auto}
+#chatBox[hidden]{display:none}
+#chatFeed{position:fixed;z-index:11;right:calc(10px + env(safe-area-inset-right,0px));top:calc(210px + env(safe-area-inset-top,0px));width:min(270px,66vw);display:flex;flex-direction:column;gap:4px;pointer-events:none}
+body.chatOpen #chatFeed{top:calc(262px + env(safe-area-inset-top,0px))}
+.cm{padding:5px 8px;background:rgba(8,12,18,.66);border-left:3px solid var(--accent);border-radius:4px;font:13px/1.35 var(--pix);color:#f4f6f2;word-break:break-word;text-shadow:0 1px 2px #000;opacity:1;transition:opacity 1.6s ease;animation:cmIn .28s ease-out}
+.cm b{color:#ffcf70}
+.cm.fade{opacity:0}.cm.gone{display:none}
+@keyframes cmIn{from{opacity:0;transform:translateY(-16px)}to{opacity:1;transform:none}}
+#chatForm{display:flex;gap:5px;touch-action:auto}.chatInput{flex:1;min-width:0;height:36px;padding:0 8px;font:14px var(--pix);color:#fff;background:#10151d;border:2px solid #68717c;border-radius:3px;user-select:text;-webkit-user-select:text;touch-action:auto}
+.chatInput:focus{outline:2px solid var(--accent);outline-offset:1px}.chatSend{width:64px;height:36px;font:700 13px var(--pix);color:#fff;background:#3b7137;border:2px solid #000;cursor:pointer}
 /* Başarımlar */
 #playerBadge{display:none!important}
 #achPop{position:fixed;z-index:60;right:0;top:calc(54px + env(safe-area-inset-top,0px));width:min(320px,88vw);display:flex;align-items:center;gap:12px;padding:10px 14px 10px 10px;background:rgba(28,28,32,.97);border:2px solid #fff;border-right:0;border-radius:6px 0 0 6px;box-shadow:0 4px 14px rgba(0,0,0,.55);color:#fff;pointer-events:none;transform:translateX(110%);transition:transform .45s cubic-bezier(.2,.9,.3,1)}
@@ -310,9 +313,9 @@ body.playing .hudel{visibility:visible}
 <button id="modeBtn" class="ui hudel">KIR</button>
 <button id="downBtn" class="ui round hudel" hidden>AŞAĞI</button>
 <button id="jumpBtn" class="ui round hudel">ZIPLA</button>
-<button id="chatBtn" class="ui chatBtn hudel" hidden>Chat</button>
+<button id="chatBtn" class="ui pill hudel" hidden>Sohbet</button>
+<div id="chatFeed" class="hudel" aria-live="polite"></div>
 <div id="chatBox" hidden>
-  <div id="chatLog" aria-live="polite"></div>
   <form id="chatForm">
     <input id="chatInput" class="chatInput" type="text" maxlength="160" autocomplete="off" autocapitalize="sentences" inputmode="text" enterkeyhint="send" spellcheck="false" placeholder="Mesaj yaz…">
     <button type="submit" class="chatSend">Gönder</button>
@@ -2932,7 +2935,7 @@ var skyCol=new THREE.Color(0x8ec7ff);
 scene.background=skyCol;
 scene.fog=new THREE.Fog(0x8ec7ff,30,60);
 var camera=new THREE.PerspectiveCamera(72,1,.1,520);
-camera.rotation.order='YXZ';
+camera.rotation.order='YXZ';scene.add(camera);   /* kamera sahnede olmazsa kameraya bağlı 1. şahıs kol ve eşya çizilmez */
 var matOpaque=new THREE.MeshBasicMaterial({vertexColors:true,map:atlasTex,alphaTest:0.35});
 var matTorch3D=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
 var matFlame3D=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
@@ -4041,7 +4044,7 @@ function heldExtruded(targets,id,sz){
 function fpArmBuild(){
   if(fpHand.children.length)return;
   var g=new THREE.Group(),m=new THREE.Mesh(boxGeo(4,12,4,40,16,false,-6),pl.mat);
-  m.position.y=12*S;g.add(m);g.rotation.set(2.2,0,0);fpHand.add(g);
+  m.position.y=12*S;g.add(m);g.rotation.order='YXZ';g.rotation.set(1.95,.32,0);g.scale.setScalar(1.35);fpHand.add(g);
 }
 function applyActiveSkin(){
   getSkinCv(activeSkin,function(cv){
@@ -7415,36 +7418,43 @@ var NET={ws:null,authed:false,token:store.get('kd_token')||'',seq:1,reqs:{},conn
 NET.over='';NET.url='';
 var SVL=[],SVM={},srvErr='',srvBusy=false;
 var fMode='create',fHost='',fLogo='',fTarget=null,addFound=null,sMode='survival',sType='normal';
-/* ---------- Çok oyunculu sohbet ---------- */
-var chatItems=[],chatSeen={},chatSeq=0;
-var chatBtn=$('chatBtn'),chatBox=$('chatBox'),chatLog=$('chatLog'),chatForm=$('chatForm'),chatInput=$('chatInput');
-function chatRender(){
-  chatLog.textContent='';
-  chatItems.forEach(function(m){
-    var row=document.createElement('div');row.className='chatMsg';
-    var who=document.createElement('b');who.textContent=m.name+': ';
-    var text=document.createElement('span');text.textContent=m.text;
-    var time=document.createElement('time');time.textContent=new Date(m.at).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
-    row.appendChild(who);row.appendChild(text);row.appendChild(time);chatLog.appendChild(row);
-  });
-  chatLog.scrollTop=chatLog.scrollHeight;
+/* ---------- Çok oyunculu sohbet (sağda: düğme, altında aşağı kayan mesajlar; bir süre sonra solup kaybolur) ---------- */
+var chatItems=[],chatSeen={},chatSeq=0,chatOpen=false;
+var chatBtn=$('chatBtn'),chatBox=$('chatBox'),chatFeed=$('chatFeed'),chatForm=$('chatForm'),chatInput=$('chatInput');
+var CHAT_FADE=7000,CHAT_GONE=8800,CHAT_MAX=6;
+function chatTick(){
+  var now=Date.now(),shown=0;
+  for(var i=0;i<chatItems.length;i++){   /* 0 = en yeni (en üstte) */
+    var it=chatItems[i],age=now-it.at,el=it.el;
+    if(chatOpen){el.classList.remove('fade');el.classList.toggle('gone',i>=12);continue;}
+    el.classList.toggle('fade',age>CHAT_FADE);
+    el.classList.toggle('gone',age>CHAT_GONE||i>=CHAT_MAX);
+  }
 }
-function chatReset(){chatItems=[];chatSeen={};chatRender();chatSetOpen(false);}
+setInterval(chatTick,250);
+function chatReset(){chatItems=[];chatSeen={};chatFeed.textContent='';chatSetOpen(false);}
 function chatSetOpen(open){
   var can=!!(NETG&&state==='playing'&&!paused);
-  chatBtn.hidden=!can;chatBox.hidden=!(can&&open);
-  if(can)chatBtn.textContent=chatBox.hidden?'Chat':'Chatı kapat';
-  if(can&&open)setTimeout(function(){chatInput.focus();},40);
-  if(!open)chatInput.blur();
+  chatOpen=!!(can&&open);
+  chatBtn.hidden=!can;chatBox.hidden=!chatOpen;
+  document.body.classList.toggle('chatOpen',chatOpen);
+  if(can)chatBtn.textContent=chatOpen?'Kapat':'Sohbet';
+  if(chatOpen)setTimeout(function(){chatInput.focus();},40);else chatInput.blur();
+  chatTick();
 }
 function chatAdd(name,text,cid){
   name=String(name||'Oyuncu').replace(/[\r\n]/g,' ').trim().slice(0,24)||'Oyuncu';
   text=String(text||'').replace(/[\r\n]/g,' ').trim().slice(0,160);
   if(!text)return;
   if(cid){if(chatSeen[cid])return;chatSeen[cid]=1;}
-  chatItems.push({name:name,text:text,at:Date.now()});
-  if(chatItems.length>20)chatItems.splice(0,chatItems.length-20);
-  chatRender();
+  var el=document.createElement('div');el.className='cm';
+  var who=document.createElement('b');who.textContent=name+': ';
+  var tx=document.createElement('span');tx.textContent=text;
+  el.appendChild(who);el.appendChild(tx);
+  chatFeed.insertBefore(el,chatFeed.firstChild);   /* yeni mesaj üstte; eskiler aşağı kayar */
+  chatItems.unshift({el:el,at:Date.now()});
+  while(chatItems.length>20){var old=chatItems.pop();if(old.el.parentNode)old.el.parentNode.removeChild(old.el);}
+  chatTick();
 }
 function chatSend(){
   if(!NETG||state!=='playing'||paused)return;
@@ -7454,7 +7464,7 @@ function chatSend(){
   netSend('ev',{k:'chat',d:{id:cid,name:pname||'Oyuncu',text:text}});
   chatInput.value='';
 }
-chatBtn.addEventListener('click',function(){chatSetOpen(chatBox.hidden);});
+chatBtn.addEventListener('click',function(){chatSetOpen(!chatOpen);});
 chatForm.addEventListener('pointerdown',function(e){e.stopPropagation();});
 chatForm.addEventListener('submit',function(e){e.preventDefault();e.stopPropagation();chatSend();});
 chatInput.addEventListener('pointerdown',function(e){e.stopPropagation();});
@@ -7465,7 +7475,7 @@ chatInput.addEventListener('keydown',function(e){
 });
 chatInput.addEventListener('keyup',function(e){e.stopPropagation();});
 chatInput.addEventListener('blur',function(){
-  if(!chatBox.hidden&&NETG&&state==='playing'&&!paused&&!document.hidden)setTimeout(function(){if(!chatBox.hidden&&document.activeElement!==chatInput)chatInput.focus();},60);
+  if(chatOpen&&NETG&&state==='playing'&&!paused&&!document.hidden)setTimeout(function(){if(chatOpen&&document.activeElement!==chatInput)chatInput.focus();},60);
 });
 /* ---- Çok sunuculu yapı: sayfa koordinatör adresini <meta name="coord"> ile alır; yoksa/özel adres varsa eski davranış ---- */
 var COORD=(function(){if(store.get('kd_wsurl'))return '';var m=document.querySelector('meta[name="coord"]');return(m&&m.content&&/^https?:\/\//i.test(m.content))?m.content.replace(/\/+$/,''):'';})();
@@ -7515,6 +7525,7 @@ var WOPS=/^(sync\.srv|sync\.put|join|srv\.(edit|delete|players|admin|adminByName
 function netSwitch(ws){   /* bağlantıyı koordinatörden ('' ) ya da bir işçiden diğerine taşır */
   var target=ws||homeWs();NET.over=ws||'';
   if(NET.ws&&NET.ws.readyState===1&&NET.url===target)return Promise.resolve();
+  if(ws&&pname)toast('Oyuncun '+pname+' ve bilgilerin başka sunucu makinesine aktarılıyor…');
   var o=NET.ws;NET.ws=null;NET.authed=false;NET.connecting=null;
   if(o){o.onclose=null;try{o.close();}catch(e){}
     var rs=NET.reqs;NET.reqs={};for(var k in rs)rs[k].rej(new Error('Bağlantı değişti, tekrar dene.'));}
@@ -7527,8 +7538,16 @@ function routeGet(path){
   });
 }
 function routeWs(j){return j&&j.ws&&/^wss?:\/\//i.test(j.ws)&&j.ws!==homeWs()?j.ws:'';}
-function routeTo(h,claim){   /* dünyanın yaşadığı servise geç; rehber yanıt vermezse mevcut bağlantıyla devam */
-  return routeGet('/cluster/where?host='+encodeURIComponent(h)+(claim?'&claim=1':'')).then(function(j){return netSwitch(routeWs(j));},function(){return Promise.resolve();});
+function routeTo(h,claim){   /* dünyanın yaşadığı servise geç. Katılırken (claim) rehber yanıt vermezse yanlış makinede ayrı bir kopya açılmasın diye devam ETMEZ */
+  var p='/cluster/where?host='+encodeURIComponent(h)+(claim?'&claim=1':''),tries=claim?2:1;
+  function go(n){
+    return routeGet(p).then(function(j){return netSwitch(routeWs(j));},function(){
+      if(n+1<tries)return new Promise(function(r){setTimeout(r,1500);}).then(function(){return go(n+1);});
+      if(claim)throw new Error('Sunucu yönlendirmesi yanıt vermedi (ana sunucu uyanıyor olabilir). Birazdan tekrar dene.');
+      return Promise.resolve();
+    });
+  }
+  return go(0);
 }
 function routeAssign(label){   /* yeni dünya: en boş servise */
   var h=String(label||'').trim().toLowerCase()+'.küp.me';
@@ -7536,14 +7555,14 @@ function routeAssign(label){   /* yeni dünya: en boş servise */
 }
 function req(t,d){
   if(!COORD)return req0(t,d);
-  if(t==='srv.create')return routeAssign(d&&d.label).then(function(){return req0(t,d);});
+  if(t==='srv.create')return routeAssign(d&&d.label).then(function(){return req0(t,d);}).catch(function(e){if(NET.over){return netSwitch('').then(function(){return req0(t,d);});}throw e;});
   if(d&&d.host&&(WOPS.test(t)||d.direct))return routeTo(d.host,t==='join'||t==='sync.srv').then(function(){return req0(t,d);});
   return netSwitch('').then(function(){return req0(t,d);});   /* hesap, liste, bilgi: hep koordinatörden */
 }
 function req0(t,d){
   return netConnect().then(function(){
     if(!NET.authed&&NET.token&&t!=='reg'&&t!=='login'&&t!=='resume'){
-      return preRestore().then(function(){return rawReq('resume',{token:NET.token});}).then(function(){NET.authed=true;syncBack();},function(e){NET.token='';store.del('kd_token');throw e;});
+      return preRestore().then(function(){return rawReq('resume',{token:NET.token});}).then(function(){NET.authed=true;syncBack();if(NET.over&&pname)toast('Oyuncu bilgilerin aktarıldı: '+pname);},function(e){if(NET.over){throw new Error('Hesabın bu sunucu makinesine aktarılamadı'+(NET.rerr?' ('+NET.rerr+')':'')+'. Oturumun silinmedi.');}NET.token='';store.del('kd_token');throw e;});
     }
     if(t==='login'){var a0=jget('kd_acct',null);if(a0&&d&&a0.email===String(d.email||'').toLowerCase())return preRestore();}
   }).then(function(){return rawReq(t,d);});
@@ -7605,7 +7624,7 @@ function bkSave(){
 var bkT=0;
 function bkSoon(){if(bkT)return;bkT=setTimeout(function(){bkT=0;try{if(bkDirty)bkSave();}catch(e){}},5000);}   /* telefon yedeği: her blokta değil, 5 sn'de bir */
 setInterval(function(){if(bkDirty)bkSave();},8000);
-function preRestore(){var a=jget('kd_acct',null);return a?rawReq('restore',{acct:a}).then(function(){},function(){}):Promise.resolve();}
+function preRestore(){NET.rerr='';var a=jget('kd_acct',null);if(!a){NET.rerr='bu cihazda hesap kaydı yok';return Promise.resolve();}return rawReq('restore',{acct:a}).then(function(){},function(e){NET.rerr=(e&&e.message)||'bilinmiyor';});}
 function syncHost(h){
   var mt=jget('kd_bkm_'+h,null),es=store.get('kd_bke_'+h);
   if(!mt&&!es)return Promise.resolve();
@@ -7649,10 +7668,18 @@ function netMsg(e){
   if(m.id!==undefined&&NET.reqs[m.id]){var r=NET.reqs[m.id];delete NET.reqs[m.id];if(m.ok)r.res(m);else r.rej(new Error(m.err||'Hata.'));return;}
   netEvent(m);
 }
+var dbgNet={tx:0,rx:0,skip:0};
+(function(){
+  var on=false;try{on=/netdebug/.test(location.hash)||store.get('kd_netdbg')==='1';}catch(e){}
+  if(!on)return;
+  var d=document.createElement('div');d.style.cssText='position:fixed;left:6px;bottom:6px;z-index:99999;padding:4px 8px;background:rgba(0,0,0,.75);color:#9f9;font:12px monospace;pointer-events:none;border-radius:4px';
+  document.body.appendChild(d);
+  setInterval(function(){d.textContent='ağ: giden blok '+dbgNet.tx+' | gelen blok '+dbgNet.rx+' | ws '+(NET.ws?NET.ws.readyState:'yok')+' | NETG '+(NETG?1:0)+' | kuyruk '+netQ.length+' | sunucu '+(curSrv||'-')+' | makine '+(NET.url?String(NET.url).replace(/^wss?:\/\//,'').replace(/\/ws$/,'').slice(0,28):'-')+' | oyuncu '+Object.keys(RP).length;},500);
+})();
 function netPush(k,i,v){netQ.push([k,i,v]);bkCR[k]=srvNow();bkCRd=true;bkDirty=true;}
 function flushNet(all){
   if(!NETG||!netQ.length||!NET.ws||NET.ws.readyState!==1)return;
-  do{netSend('blk',{b:netQ.splice(0,1000)});}while(all&&netQ.length);
+  do{var nb=netQ.splice(0,1000);netSend('blk',{b:nb});dbgNet.tx+=nb.length;}while(all&&netQ.length);
   if(!netQ.length&&pendSaved&&curSrv){store.del('kd_bkq_'+curSrv);pendSaved=false;}
 }
 setInterval(flushNet,100);
@@ -7675,7 +7702,7 @@ function netEvent(m){
     case 'ev':evRecv(m);break;
     case 'boat':boatNetRecv(m);break;
     case 'cont':contRecv(m);break;
-    case 'blk':m.b.forEach(function(e){netBlock(e[0],e[1],e[2]);if(m.ts){bkCR[e[0]]=m.ts;bkCRd=true;}});break;
+    case 'blk':dbgNet.rx+=m.b.length;m.b.forEach(function(e){netBlock(e[0],e[1],e[2]);if(m.ts){bkCR[e[0]]=m.ts;bkCRd=true;}});break;
     case 'kick':toast(m.reason||'Sunucudan atıldın.');exitToMenu();break;
     case 'closed':var hh0=curSrv;toast('Sunucu kapatıldı.');exitToMenu();wipeSrvLocal(hh0);break;
     case 'role':if(SVM[curSrv])SVM[curSrv].role=m.role;toast(m.role==='admin'?'Sunucuda yetkili yapıldın!':'Yetkin alındı.');break;
@@ -7838,6 +7865,7 @@ function netBlock(k,i,v){
   var pre=dim===2?'E':dim?'N':'';if(m[1]!==pre)return;
   var cx=+m[2],cz=+m[3],ch=chunks.get(key(cx,cz));if(!ch)return;
   var ov=ch.d[i];ch.d[i]=v;ch.edited=true;ch.em=null;
+  if(ov&&ov!==v&&v===0&&state==='playing'){var bx0=(cx<<4)+(i&15),bz0=(cz<<4)+((i>>4)&15),by0=i>>8;if(Math.abs(bx0-P.x)<24&&Math.abs(bz0-P.z)<24){try{spawnBreakParticles(ov,bx0,by0,bz0);}catch(e){}}}
   var lx=i&15,lz=(i>>4)&15,lw2=relW((cx<<4)+lx,i>>8,(cz<<4)+lz,ov,v);
   for(var dx=-1;dx<=1;dx++)for(var dz=-1;dz<=1;dz++){
     if(!(dx===0||(dx===-1&&lx<=(lw2?lw2-1:0))||(dx===1&&lx>=(lw2?16-lw2:15))))continue;
@@ -8237,7 +8265,7 @@ $('sfGo').addEventListener('click',function(){
   var txt=$('sfSeed').value.trim(),sd=seedFrom(txt);
   if(sd===null){sd=(Math.random()*1e9)|0;txt=String(sd);}
   req('srv.create',{ach:achCount(),label:r.label,name:name,desc:desc,logo:fLogo||defLogo(),max:max,mode:sMode,type:sType,seed:sd,seedText:txt}).then(function(x){
-    lsAdd(x.info.host);bkMeta(x.info.host,x.bk);srvSel=x.info.host;show('servers');toast('Sunucu açıldı: '+x.info.host);
+    lsAdd(x.info.host);bkMeta(x.info.host,x.bk);srvSel=x.info.host;if(NET.over)req('srv.add',{host:x.info.host}).then(function(){},function(){});show('servers');toast('Sunucu açıldı: '+x.info.host);
   },function(e){toast(e.message);}).then(fin);
 });
 function renderPlayers(h){

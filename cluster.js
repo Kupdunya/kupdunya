@@ -238,6 +238,8 @@ function beat(getStats) {
   r.end(body);
 }
 
+function beatSoon() { if (ROLE === 'worker' && STATS) setTimeout(() => beat(STATS), 200); }
+
 function init(getStats, hooks) {
   STATS = getStats; H = hooks;
   if (ROLE === 'coord') {
@@ -255,4 +257,4 @@ function init(getStats, hooks) {
   setInterval(() => beat(getStats), HB_MS).unref();
 }
 
-module.exports = { init, handle, remote, ROLE, COORD: ROLE !== 'solo' && KEY ? COORD : '' };
+module.exports = { init, handle, remote, beatSoon, ROLE, COORD: ROLE !== 'solo' && KEY ? COORD : '' };

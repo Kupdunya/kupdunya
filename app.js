@@ -534,7 +534,7 @@ function handle(c, m) {
       return ok(c, m, { list: myList().map(x => SERVERS[x] ? Object.assign(infoOf(SERVERS[x], me.id), SERVERS[x].owner.id === me.id ? { bk: bkOf(SERVERS[x]) } : {}) : far(x) || { host: x, missing: true }) });
     case 'srv.info':
       return S || far(h) ? ok(c, m, { info: S ? infoOf(S, me.id) : far(h) }) : bad(c, m, 'Sunucu bulunamadı.');
-    case 'srv.add': { const L = myList(); if (!S && !far(h)) return bad(c, m, 'Sunucu bulunamadı.'); if (!L.includes(h)) { L.push(h); mark('lists'); } return ok(c, m); }
+    case 'srv.add': { const L = myList(); if (!S && !far(h) && !(CL.ROLE === 'coord' && /^[^\s\/\\]{1,70}\.küp\.me$/.test(h))) return bad(c, m, 'Sunucu bulunamadı.'); if (!L.includes(h)) { L.push(h); mark('lists'); } return ok(c, m); }
     case 'srv.remove': LISTS[me.id] = myList().filter(x => x !== h); mark('lists'); return ok(c, m);
     case 'srv.create': {
       const label = str(m.label, 40).toLowerCase(), host = label + '.küp.me';
@@ -546,6 +546,7 @@ function handle(c, m) {
       if (DELETED[host]) { delete DELETED[host]; mark('deleted'); }
       S2.players[me.id] = { name: me.name, role: 'owner' };
       myList().push(host); markS(host); mark('lists');
+      if (CL.beatSoon) CL.beatSoon();   // koordinatör yeni dünyayı 30 sn beklemeden öğrensin
       return ok(c, m, { info: infoOf(S2, me.id), bk: bkOf(S2) });
     }
     case 'sync.srv': {
@@ -586,7 +587,7 @@ function handle(c, m) {
     }
     case 'sync.lists': {
       const L = myList(); let n = 0;
-      if (Array.isArray(m.lists)) for (const x of m.lists.slice(0, 100)) { const hh = str(x, 80).toLowerCase(); if ((SERVERS[hh] || far(hh)) && !L.includes(hh)) { L.push(hh); n++; } }
+      if (Array.isArray(m.lists)) for (const x of m.lists.slice(0, 100)) { const hh = str(x, 80).toLowerCase(); if ((SERVERS[hh] || far(hh) || (CL.ROLE === 'coord' && /^[^\s\/\\]{1,70}\.küp\.me$/.test(hh))) && !L.includes(hh)) { L.push(hh); n++; } }
       if (n) mark('lists');
       return ok(c, m);
     }
