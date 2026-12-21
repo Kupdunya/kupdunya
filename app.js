@@ -828,22 +828,22 @@ function loadPage() {
 }
 const clStats = () => { let p = 0; for (const h in ROOMS) p += ROOMS[h].size; return { players: p, rooms: Object.keys(ROOMS).length, servers: Object.keys(SERVERS).length, rss: process.memoryUsage().rss, build: BUILD, code: String(global.KUP_SHA || '').slice(0, 7) }; };
 /* ---------- Panel erişimi: şifre sunucuda kontrol edilir (sayfa şifresiz hiç gönderilmez) ----------
-   Şifre: Render ortam değişkeni KUP_PANEL_PASS (boşluklar sayılmaz). Tanımlı değilse varsayılan kullanılır. */
-const PANEL_PASS = String(process.env.KUP_PANEL_PASS || '99099909').replace(/\s+/g, '');
+   Şifre: Render ortam değişkeni KUP_PANEL_PASS (boşluklar sayılmaz). Tanımlı değilse panel kapalıdır. */
+const PANEL_PASS = String(process.env.KUP_PANEL_PASS || '').replace(/\s+/g, '');   // yoksa panel kapalı (koda şifre yazılmaz)
 const PANEL_TOK = crypto.createHmac('sha256', PANEL_PASS).update('kup-panel-v1').digest('hex');
 const teq = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const DEVID = 'udevpanel0001';   // panelin sahip kimliği (gerçek hesap değil)
 const DEV_SEC = process.env.KUP_CLUSTER_KEY || PANEL_PASS;   // işçilerle ortak anahtar: her makine aynı anahtarı doğrulayabilsin
 const devTokFor = b => crypto.createHmac('sha256', DEV_SEC).update('kup-dev|' + b).digest('hex');
 const devBucket = () => Math.floor(Date.now() / 21600000);   // 6 saatlik pencere
-const devTokOk = tk => /^[0-9a-f]{64}$/.test(tk) && (teq(tk, devTokFor(devBucket())) || teq(tk, devTokFor(devBucket() - 1)));
+const devTokOk = tk => !!DEV_SEC && /^[0-9a-f]{64}$/.test(tk) && (teq(tk, devTokFor(devBucket())) || teq(tk, devTokFor(devBucket() - 1)));
 const PANEL_TRY = new Map();   // ip -> {n, t}: 10 dakikada en çok 5 yanlış deneme
 const panelForm = msg => '<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Küp Dünya – Panel</title>' +
   '<style>html,body{margin:0;height:100%;background:#000;color:#33ff66;font:15px ui-monospace,Menlo,Consolas,monospace}form{display:flex;flex-direction:column;gap:10px;max-width:320px;margin:0 auto;padding:24px;box-sizing:border-box;height:100%;justify-content:center}' +
   'input,button{font:inherit;padding:12px;border-radius:6px;border:1px solid #1a5;background:#000;color:#aaffbb}button{background:#031;color:#5f8}.e{color:#ff5555;min-height:1.2em}</style></head><body>' +
   '<form method="post" action="/panel"><div>Geliştirici paneli</div><input name="p" type="password" autocomplete="off" placeholder="Şifre" autofocus><button>Gir</button><div class="e">' + msg + '</div></form></body></html>';
 function panelRoute(req, res) {
-  if (CL.ROLE === 'worker') { res.writeHead(404); return res.end('404'); }   // panel sadece koordinatörde
+  if (CL.ROLE === 'worker' || !PANEL_PASS) { res.writeHead(404); return res.end('404'); }   // panel sadece koordinatörde; şifre tanımlı değilse kapalı
   const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
   const hd = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' };
   if (req.method === 'POST') {
