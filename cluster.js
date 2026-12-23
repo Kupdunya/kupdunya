@@ -205,7 +205,7 @@ function okNode(u) {
   if (!NODE_URL.test(u) || BAD_HOST.test(u.slice(8)) || u === COORD || KNOWN.has(u)) return '';
   return u;
 }
-const regCode = (uid, url) => crypto.createHmac('sha256', TSEC || 'x').update('reg|' + uid + '|' + url).digest('hex').slice(0, 24);
+const regCode = uid => crypto.createHmac('sha256', TSEC || 'x').update('reg2|' + uid).digest('hex').slice(0, 24);   // kişiye özel: servis adresi henüz bilinmeden de verilebilir
 const cText = () => [...CM.values()].map(n => n.url + ' ' + n.owner + ' ' + n.kind).join('\n') + '\n';
 function cParse(txt) {
   for (const ln of String(txt).split(/\r?\n/)) {
@@ -257,7 +257,7 @@ const RL = new Map();
 function limited(id, max) { const now = Date.now(); let r = RL.get(id); if (!r || now - r.t > 60000) r = { n: 0, t: now }; r.n++; RL.set(id, r); if (RL.size > 5000) RL.clear(); return r.n > max; }
 function readBody(req, cb) { let b = ''; req.on('data', d => { if ((b += d).length > 4096) req.destroy(); }); req.on('end', () => { let j = {}; try { j = JSON.parse(b || '{}'); } catch (e) {} cb(j && typeof j === 'object' ? j : {}); }); }
 function commRoutes(req, res, u) {
-  if (!/^\/cluster\/(pub|ticket|cadd|cverify|cmine|cdel|cpoll|ident|info)$/.test(u)) return false;
+  if (!/^\/cluster\/(pub|ticket|cadd|cverify|cmine|cdel|cpoll|ccode|ident|info)$/.test(u)) return false;
   if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Max-Age': '600' }); res.end(); return true; }
   const nf = () => { res.writeHead(404, { 'Access-Control-Allow-Origin': '*' }); res.end('404'); return true; };
   if (u === '/cluster/ident' || u === '/cluster/info') {   // topluluk makinesi: koordinatörün kimlik ve durum sorgusu
@@ -278,8 +278,9 @@ function commRoutes(req, res, u) {
     jsonRes(res, 200, { ticket: mkTicket(usr.id, usr.name, n.url, n.owner === usr.id), own: n.owner === usr.id ? 1 : 0, ws: wsOf(n.url) });
     return true;
   }
+  if (u === '/cluster/ccode') { jsonRes(res, 200, { code: regCode(usr.id) }); return true; }
   if (u === '/cluster/cmine') {
-    jsonRes(res, 200, { list: [...CM.values()].filter(n => n.owner === usr.id).map(n => ({ url: n.url, kind: n.kind, up: n.up, name: n.name, players: n.players, rooms: n.rooms })) });
+    jsonRes(res, 200, { list: [...CM.values()].filter(n => n.owner === usr.id).map(n => ({ url: n.url, kind: n.kind, up: n.up, name: n.name, players: n.players, rooms: n.rooms, old: !!(n.up && n.build && n.build !== STATS().build) })) });
     return true;
   }
   if (u === '/cluster/cpoll') {   // oyuncu yeni dünya açtıktan sonra 1 dakika beklememek için kendi servislerini hemen yokla
@@ -292,7 +293,7 @@ function commRoutes(req, res, u) {
     if (!url) return jsonRes(res, 400, { err: 'Adres geçersiz. https://... biçiminde, port ve yol olmadan yaz.' });
     const cur = CM.get(url);
     if (cur && cur.owner !== usr.id) return jsonRes(res, 409, { err: 'Bu adres başka biri tarafından eklenmiş.' });
-    if (u === '/cluster/cadd') return jsonRes(res, 200, { url, code: regCode(usr.id, url), exists: !!cur });
+    if (u === '/cluster/cadd') return jsonRes(res, 200, { url, code: regCode(usr.id), exists: !!cur });
     if (u === '/cluster/cdel') {
       if (!cur) return jsonRes(res, 404, { err: 'Böyle bir servis yok.' });
       CM.delete(url); for (const [h, e] of DIR) if (e.url === url) DIR.delete(h);
@@ -304,7 +305,7 @@ function commRoutes(req, res, u) {
     fetchText(url + '/cluster/ident', 20000, true).then(t => {
       const j = JSON.parse(t);
       if (norm(j.url) !== url || j.role !== 'community') return jsonRes(res, 400, { err: 'Servis topluluk kipinde değil. KUP_COMMUNITY=1 ayarını ve servis adresini kontrol et.' });
-      if (String(j.reg) !== regCode(usr.id, url)) return jsonRes(res, 400, { err: 'Doğrulama kodu uyuşmuyor. KUP_REG değerini kontrol edip servisi yeniden başlat.' });
+      if (String(j.reg) !== regCode(usr.id)) return jsonRes(res, 400, { err: 'Doğrulama kodu uyuşmuyor. KUP_REG değerini kontrol edip servisi yeniden başlat.' });
       const n = cur || { url, owner: usr.id, up: false, seen: 0, players: 0, rooms: 0, name: '', build: '' };
       n.kind = kind; CM.set(url, n); cChanged(); cPollOne(n);
       jsonRes(res, 200, { ok: true, url });

@@ -357,7 +357,7 @@ body.chatOpen #chatFeed{top:calc(262px + env(safe-area-inset-top,0px))}
       <button class="mc sm" id="bOut">Hesaptan Çık</button>
     </div>
   </div>
-  <div class="foot"><span id="tSkin"></span><span>Küp Dünya 3.5</span></div>
+  <div class="foot"><span id="tSkin"></span><span id="tUpd" style="font-size:10px;opacity:.4"></span><span>Küp Dünya 3.5</span></div>
 </div>
 
 <!-- Dünya Listesi -->
@@ -422,9 +422,10 @@ body.chatOpen #chatFeed{top:calc(262px + env(safe-area-inset-top,0px))}
       <div class="grp" id="snKind"><button class="mc sm on" data-v="render" type="button">Render sunucusu</button><button class="mc sm" data-v="other" type="button">Başka servis</button></div>
     </div>
     <p class="note" id="snKindNote"></p>
-    <label for="snUrl">Servis adresi<input id="snUrl" maxlength="100" autocomplete="off" autocapitalize="off" placeholder="https://benim-servisim.onrender.com"></label>
-    <button class="mc" id="snCodeBtn" type="button">Kurulum Kodunu Al</button>
-    <div id="snHelp" class="codebox" hidden></div>
+    <button class="mc" id="snDeploy" type="button">Kendi Render sunucumu oluştur</button>
+    <div id="snHelp" class="codebox"></div>
+    <button class="mc sm" id="snCopy" type="button">Kodumu Kopyala</button>
+    <label for="snUrl">Servisin adresi (kurulunca Render'ın verdiği https://... adres)<input id="snUrl" maxlength="100" autocomplete="off" autocapitalize="off" placeholder="https://kup-dunya-sunucum.onrender.com"></label>
     <p class="note" id="snMsg"></p>
     <div class="two"><button class="mc" id="snOk" type="button" disabled>Doğrula ve Ekle</button><button class="mc" id="snBack" type="button">Geri</button></div>
   </div>
@@ -7197,6 +7198,7 @@ function show(name){
     if(panStale){startPanorama();panStale=false;}
     $('splash').textContent=SPLASH[(Math.random()*SPLASH.length)|0];
     $('tSkin').textContent='Skin: '+skinName(activeSkin)+(pname?'  ·  Oyuncu: '+pname:'');
+    checkUpd();
   }
   if(name==='worlds')renderWorlds();
   if(name==='skins')openSkins();
@@ -8219,6 +8221,12 @@ function hostHint(){
       function(e){if(n!==hintN)return;$('sfHint').textContent=/bulunamadı/.test(e.message)?'✔ '+r.host+' müsait.':e.message;});
   },400);
 }
+var updT=0,updOld=false;
+function checkUpd(){   /* sadece ana menüde, küçük ve sessiz: servis eski sürümdeyse sahibine hatırlatır (oyun sırasında asla) */
+  $('tUpd').textContent=updOld?'Servisin güncel değil · Render › Manual Deploy':'';
+  if(!COORD||!NET.token||(updT&&Date.now()-updT<120000))return;updT=Date.now();
+  cApi('/cluster/cmine').then(function(j){updOld=(j.list||[]).some(function(n){return n.old;});if(curScreen==='title')$('tUpd').textContent=updOld?'Servisin güncel değil · Render › Manual Deploy':'';},function(){});
+}
 var sWhere='game',sKind='render',myNodes=[],nodeSel='';
 function maxCap(){return sWhere==='own'?2000:100;}
 function clampMax(){var v=parseInt($('sfMax').value,10);if(!(v>=2))v=2;if(v>maxCap())v=maxCap();$('sfMax').value=v;return v;}
@@ -8328,32 +8336,44 @@ function drawNodes(){
 pickGroup('sfWhere',function(v){setWhere(v);});
 pickGroup('sfKind',function(v){sKind=v;drawNodes();});
 $('sfNode').addEventListener('change',function(){nodeSel=this.value;drawNodes();});
-var nKind='render',nUrl='',nCode='';
+var nKind='render',nCode='';
+var RENDER_DEPLOY='https://render.com/deploy?repo=https://github.com/Kupdunya/kupdunya';
 function snNote(){$('snKindNote').textContent=nKind==='render'
   ?'Ücretsiz Render servisi 15 dakika işlem olmazsa uyur. Oyun onu düzenli yoklayıp uyanık tutar. Bir Render hesabında ayda yaklaşık 750 saat var: tek servis 7/24 açık kalabilir.'
-  :'Node.js 18+, WebSocket ve https adresi olan her yerde çalışır (Railway, Fly, VPS, kendi bilgisayarın). Adres internetten erişilebilir olmalı.';}
+  :'Node.js 18+, WebSocket ve https adresi olan her yerde çalışır (Railway, Fly, VPS, kendi bilgisayarın). Adres internetten erişilebilir olmalı.';
+  $('snDeploy').hidden=nKind!=='render';}
 function snHelp(){
-  var l=['1) Oyun kodunu servisinde çalıştır:','   github.com/Kupdunya/kupdunya   (başlatma komutu: node server.js)','','2) Ortam değişkenleri:','   KUP_COMMUNITY = 1','   KUP_REG = '+nCode,'   KUP_COORD = '+COORD];
-  if(nKind==='other')l.push('   KUP_PUBLIC_URL = '+nUrl);
-  l.push('   KUP_MAXP = 600   (isteğe bağlı: en çok oyuncu, makinen kaldırdığı kadar)','','3) Servisi yeniden başlat, açılınca "Doğrula ve Ekle"ye bas.');
-  var b=$('snHelp');b.textContent=l.join('\n');b.hidden=false;
+  var c=nCode||'(yükleniyor…)',l;
+  if(nKind==='render'){
+    l=['1) Yukarıdaki "Kendi Render sunucumu oluştur" düğmesine bas. Render açılır, hesabınla giriş yap.','2) Render KUP_REG sorunca şu kodu yapıştır:','   '+c,'3) "Apply" ile kur. Servis açılınca Render\'ın verdiği https://... adresini aşağıya yaz.','4) "Doğrula ve Ekle"ye bas.','','Düğme açılmazsa bu adresi tarayıcıya yapıştır:',RENDER_DEPLOY];
+  }else{
+    l=['1) Oyun kodunu servisinde çalıştır:','   github.com/Kupdunya/kupdunya   (başlatma komutu: node server.js)','','2) Ortam değişkenleri:','   KUP_COMMUNITY = 1','   KUP_REG = '+c,'   KUP_COORD = '+COORD,'   KUP_PUBLIC_URL = servisinin https adresi','   KUP_MAXP = 600   (isteğe bağlı: en çok oyuncu, makinen kaldırdığı kadar)','','3) Servisi başlat, adresini aşağıya yaz ve "Doğrula ve Ekle"ye bas.'];
+  }
+  $('snHelp').textContent=l.join('\n');
 }
-pickGroup('snKind',function(v){nKind=v;snNote();if(nCode)snHelp();});
+function snReady(){$('snOk').disabled=!(nCode&&/^https?:\/\//.test($('snUrl').value.trim()));}
+pickGroup('snKind',function(v){nKind=v;snNote();snHelp();});
 $('sfNodeAdd').addEventListener('click',function(){
-  nKind=sKind;setGroupOn('snKind',nKind==='render'?0:1);snNote();
-  $('snUrl').value='';$('snHelp').hidden=true;$('snMsg').textContent='';$('snOk').disabled=true;nCode='';nUrl='';show('srvnode');
+  nKind=sKind;setGroupOn('snKind',nKind==='render'?0:1);snNote();nCode='';snHelp();
+  $('snUrl').value='';$('snMsg').textContent='';$('snOk').disabled=true;show('srvnode');
+  cApi('/cluster/ccode').then(function(j){nCode=j.code;snHelp();snReady();},function(e){$('snMsg').textContent=e.message;});
 });
-$('snCodeBtn').addEventListener('click',function(){
-  var u=$('snUrl').value.trim().toLowerCase().replace(/\/+$/,'');
-  if(!/^(https:\/\/|http:\/\/127\.0\.0\.1)/.test(u)){$('snMsg').textContent='Adres https:// ile başlamalı. Örnek: https://benim-servisim.onrender.com';return;}
-  $('snMsg').textContent='Kod alınıyor…';
-  cPost('/cluster/cadd',{url:u,kind:nKind}).then(function(j){nUrl=j.url;nCode=j.code;snHelp();$('snOk').disabled=false;$('snMsg').textContent=j.exists?'Bu servis zaten ekli. İstersen yeniden doğrula.':'Değişkenleri servisine gir, servisi başlat, sonra "Doğrula ve Ekle"ye bas.';},function(e){$('snMsg').textContent=e.message;});
+$('snUrl').addEventListener('input',snReady);
+$('snDeploy').addEventListener('click',function(){
+  var w=null;try{w=window.open(RENDER_DEPLOY,'_blank');if(w)w.opener=null;}catch(e){}
+  if(!w)toast('Bağlantı açılmadı. Yukarıdaki adresi tarayıcıya yapıştır.');   /* oyun sayfasından ayrılmaz */
+});
+$('snCopy').addEventListener('click',function(){
+  if(!nCode){toast('Kod yükleniyor…');return;}
+  try{navigator.clipboard.writeText(nCode).then(function(){toast('Kod kopyalandı.');},function(){toast('Kopyalanamadı, kodu elle seç.');});}catch(e){toast('Kopyalanamadı, kodu elle seç.');}
 });
 $('snOk').addEventListener('click',function(){
-  if(!nCode)return;$('snOk').disabled=true;$('snMsg').textContent='Servis kontrol ediliyor… (uyuyorsa 1 dakika sürebilir)';
-  cPost('/cluster/cverify',{url:nUrl,kind:nKind}).then(function(){
-    toast('Servis eklendi.');sKind=nKind;setGroupOn('sfKind',nKind==='render'?0:1);nodeSel=nUrl;show('srvform');loadNodes();
-  },function(e){$('snMsg').textContent=e.message;}).then(function(){$('snOk').disabled=!nCode;});
+  var u=$('snUrl').value.trim().toLowerCase().replace(/\/+$/,'');
+  if(!/^(https:\/\/|http:\/\/127\.0\.0\.1)/.test(u)){$('snMsg').textContent='Adres https:// ile başlamalı. Örnek: https://benim-servisim.onrender.com';return;}
+  $('snOk').disabled=true;$('snMsg').textContent='Servis kontrol ediliyor… (uyuyorsa 1 dakika sürebilir)';
+  cPost('/cluster/cverify',{url:u,kind:nKind}).then(function(){
+    toast('Servis eklendi.');sKind=nKind;setGroupOn('sfKind',nKind==='render'?0:1);nodeSel=u;show('srvform');loadNodes();
+  },function(e){$('snMsg').textContent=e.message;}).then(snReady);
 });
 $('snBack').addEventListener('click',function(){show('srvform');});
 $('sfBack').addEventListener('click',function(){show(state==='playing'?'pause':'servers');});
