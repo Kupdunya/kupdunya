@@ -180,6 +180,11 @@ body.playing .hudel{visibility:visible}
 .form input:focus,.nm input:focus{outline:none;border-color:#fff}
 .seedrow{display:flex;gap:8px}.seedrow .mc{width:auto;flex:none}
 .note{margin:0;font-size:13px;color:#bbb;line-height:1.4}
+.sdiv{margin:12px 2px 4px;padding-top:8px;border-top:3px solid #8aa;color:#cfe;font-size:15px;text-shadow:1px 1px 0 #000}
+.sdiv small{display:block;color:#aaa;font-size:12px;line-height:1.35}
+.sdiv.first{border-top:0;margin-top:2px;padding-top:0}
+.form select{font-family:var(--pix);font-size:16px;height:42px;background:#000;color:#fff;border:2px solid #777;padding:0 8px;border-radius:0;width:100%}
+.codebox{white-space:pre-wrap;word-break:break-all;background:#000;border:2px solid #555;padding:8px;font-size:13px;line-height:1.55;color:#9f9;-webkit-user-select:text;user-select:text}
 
 #sSkins .ttl{flex:none}
 .skwrap{display:grid;grid-template-columns:minmax(200px,260px) minmax(0,1fr);gap:14px;width:min(980px,100%);align-items:start}
@@ -409,6 +414,22 @@ body.chatOpen #chatFeed{top:calc(262px + env(safe-area-inset-top,0px))}
   </div>
 </div>
 
+<!-- Kendi servisini ekle (topluluk sunucusu) -->
+<div id="sSrvNode" class="scr dirt" hidden>
+  <h2 class="ttl">Kendi Servisini Ekle</h2>
+  <div class="form">
+    <div class="lbl">Servis türü
+      <div class="grp" id="snKind"><button class="mc sm on" data-v="render" type="button">Render sunucusu</button><button class="mc sm" data-v="other" type="button">Başka servis</button></div>
+    </div>
+    <p class="note" id="snKindNote"></p>
+    <label for="snUrl">Servis adresi<input id="snUrl" maxlength="100" autocomplete="off" autocapitalize="off" placeholder="https://benim-servisim.onrender.com"></label>
+    <button class="mc" id="snCodeBtn" type="button">Kurulum Kodunu Al</button>
+    <div id="snHelp" class="codebox" hidden></div>
+    <p class="note" id="snMsg"></p>
+    <div class="two"><button class="mc" id="snOk" type="button" disabled>Doğrula ve Ekle</button><button class="mc" id="snBack" type="button">Geri</button></div>
+  </div>
+</div>
+
 <!-- Sunucu Oluştur / Yönet -->
 <div id="sSrvForm" class="scr dirt" hidden>
   <h2 class="ttl" id="sfTitle">Sunucu Oluştur</h2>
@@ -421,11 +442,24 @@ body.chatOpen #chatFeed{top:calc(262px + env(safe-area-inset-top,0px))}
       <div class="row"><button class="mc sm" id="sfLogoBtn" type="button" style="width:auto">PNG Seç</button><button class="mc sm" id="sfLogoDef" type="button" style="width:auto">Varsayılan</button></div>
       <input id="sfFile" type="file" accept="image/png" hidden>
     </div>
+    <div id="sfWhereBox" class="form" style="width:100%">
+      <div class="lbl">Sunucu nerede çalışsın?
+        <div class="grp" id="sfWhere"><button class="mc sm on" data-v="game" type="button">Oyunun sunucusu</button><button class="mc sm" data-v="own" type="button">Kendi servisim</button></div>
+      </div>
+      <div id="sfOwn" class="form" style="width:100%" hidden>
+        <div class="lbl">Servis türü
+          <div class="grp" id="sfKind"><button class="mc sm on" data-v="render" type="button">Render sunucusu</button><button class="mc sm" data-v="other" type="button">Başka servis</button></div>
+        </div>
+        <label for="sfNode">Servisin<select id="sfNode"></select></label>
+        <p class="note" id="sfNodeMsg"></p>
+        <button class="mc" id="sfNodeAdd" type="button">Yeni servis ekle</button>
+      </div>
+    </div>
     <label for="sfHost" id="sfHostL">Sunucu adresi (IP)
       <div class="hostrow"><input id="sfHost" maxlength="24" autocomplete="off" autocapitalize="off" placeholder="hamzaninsunucusu"><span>.küp.me</span></div>
       <small class="note" id="sfHint"></small>
     </label>
-    <div class="lbl">Maksimum oyuncu (en az 2, en çok 100)
+    <div class="lbl"><span id="sfMaxL">Maksimum oyuncu (en az 2, en çok 100)</span>
       <div class="row"><div class="grp" id="sfMaxq" style="flex:1"><button class="mc sm" data-v="2">2</button><button class="mc sm" data-v="10">10</button><button class="mc sm" data-v="20">20</button><button class="mc sm" data-v="50">50</button><button class="mc sm" data-v="100">100</button></div>
       <input id="sfMax" type="number" min="2" max="2000" value="20" inputmode="numeric" style="width:90px"></div>
     </div>
@@ -7154,7 +7188,7 @@ function hideHint(){
 })();
 
 /* ---------- Menü Sistemi ---------- */
-var SCRS={auth:'sAuth',title:'sTitle',worlds:'sWorlds',create:'sCreate',skins:'sSkins',settings:'sSettings',how:'sHow',pause:'sPause',servers:'sServers',srvform:'sSrvForm',srvadd:'sSrvAdd'};
+var SCRS={auth:'sAuth',title:'sTitle',worlds:'sWorlds',create:'sCreate',skins:'sSkins',settings:'sSettings',how:'sHow',pause:'sPause',servers:'sServers',srvform:'sSrvForm',srvadd:'sSrvAdd',srvnode:'sSrvNode'};
 var SPLASH=['6 Zengin Biyom!','Altın & Elmas Damarları!','Ocak ile Cevher Erit!','Çöl Kuyuları & Kaktüsler!','Huş, Çam & Yosunlu Taş!','Çorak Arazi Kanyonları!'];
 function show(name){
   for(var k in SCRS)$(SCRS[k]).hidden=(k!==name);
@@ -7414,7 +7448,7 @@ $('wDel').addEventListener('click',function(){
 /* ---------- Ağ: gerçek çok oyunculu sunucuya bağlantı (WebSocket) ---------- */
 var SFX='.küp.me';
 var pid='',pname='',curSrv=null,joinAt=0,srvSel=null,joining=false;
-var NET={ws:null,authed:false,token:store.get('kd_token')||'',seq:1,reqs:{},connecting:null},NETG=false,netQ=[];
+var NET={comm:false,ws:null,authed:false,token:store.get('kd_token')||'',seq:1,reqs:{},connecting:null},NETG=false,netQ=[];
 NET.over='';NET.url='';
 var SVL=[],SVM={},srvErr='',srvBusy=false;
 var fMode='create',fHost='',fLogo='',fTarget=null,addFound=null,sMode='survival',sType='normal';
@@ -7522,8 +7556,8 @@ function rawReq(t,d){
   });
 }
 var WOPS=/^(sync\.srv|sync\.put|join|srv\.(edit|delete|players|admin|adminByName|ban|kick))$/;
-function netSwitch(ws){   /* bağlantıyı koordinatörden ('' ) ya da bir işçiden diğerine taşır */
-  var target=ws||homeWs();NET.over=ws||'';
+function netSwitch(ws,comm){   /* bağlantıyı koordinatörden ('' ) ya da bir işçiden / topluluk servisinden diğerine taşır */
+  var target=ws||homeWs();NET.over=ws||'';NET.comm=!!(ws&&comm);
   if(NET.ws&&NET.ws.readyState===1&&NET.url===target)return Promise.resolve();
   if(ws&&pname)toast('Oyuncun '+pname+' ve bilgilerin başka sunucu makinesine aktarılıyor…');
   var o=NET.ws;NET.ws=null;NET.authed=false;NET.connecting=null;
@@ -7541,7 +7575,7 @@ function routeWs(j){return j&&j.ws&&/^wss?:\/\//i.test(j.ws)&&j.ws!==homeWs()?j.
 function routeTo(h,claim){   /* dünyanın yaşadığı servise geç. Katılırken (claim) rehber yanıt vermezse yanlış makinede ayrı bir kopya açılmasın diye devam ETMEZ */
   var p='/cluster/where?host='+encodeURIComponent(h)+(claim?'&claim=1':''),tries=claim?2:1;
   function go(n){
-    return routeGet(p).then(function(j){return netSwitch(routeWs(j));},function(){
+    return routeGet(p).then(function(j){return netSwitch(routeWs(j),j&&j.comm);},function(){
       if(n+1<tries)return new Promise(function(r){setTimeout(r,1500);}).then(function(){return go(n+1);});
       if(claim)throw new Error('Sunucu yönlendirmesi yanıt vermedi (ana sunucu uyanıyor olabilir). Birazdan tekrar dene.');
       return Promise.resolve();
@@ -7553,6 +7587,20 @@ function routeAssign(label){   /* yeni dünya: en boş servise */
   var h=String(label||'').trim().toLowerCase()+'.küp.me';
   return routeGet('/cluster/assign?host='+encodeURIComponent(h)).then(function(j){return netSwitch(routeWs(j));},function(){return Promise.resolve();});
 }
+/* koordinatörün yetkili uçları (topluluk): oturum anahtarı SADECE koordinatöre gider */
+function cApi(path,opt){
+  opt=opt||{};opt.cache='no-store';
+  opt.headers=Object.assign({},opt.headers||{},NET.token?{Authorization:'Bearer '+NET.token}:{});
+  return fetch(COORD+path,opt).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j&&j.err)||('Hata '+r.status));return j;},function(){throw new Error('Hata '+r.status);});});
+}
+function cPost(path,o){return cApi(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o||{})});}
+/* topluluk servisine giriş: şifre/oturum anahtarı yerine koordinatörün imzaladığı kısa ömürlü bilet */
+function ticketLogin(){
+  var node=String(NET.url||'').replace(/^ws/i,'http').replace(/\/ws$/,'');
+  return cApi('/cluster/ticket?node='+encodeURIComponent(node)).then(function(j){
+    return rawReq('tkt',{ticket:j.ticket}).then(function(r){NET.authed=true;NET.own=!!(r&&r.own);syncBack();});
+  }).catch(function(e){throw new Error('Topluluk sunucusuna giriş bileti alınamadı: '+e.message);});
+}
 function req(t,d){
   if(!COORD)return req0(t,d);
   if(t==='srv.create')return routeAssign(d&&d.label).then(function(){return req0(t,d);}).catch(function(e){if(NET.over){return netSwitch('').then(function(){return req0(t,d);});}throw e;});
@@ -7561,7 +7609,8 @@ function req(t,d){
 }
 function req0(t,d){
   return netConnect().then(function(){
-    if(!NET.authed&&NET.token&&t!=='reg'&&t!=='login'&&t!=='resume'){
+    if(!NET.authed&&NET.token&&t!=='reg'&&t!=='login'&&t!=='resume'&&t!=='tkt'){
+      if(NET.comm)return ticketLogin();
       return preRestore().then(function(){return rawReq('resume',{token:NET.token});}).then(function(){NET.authed=true;syncBack();if(NET.over&&pname)toast('Oyuncu bilgilerin aktarıldı: '+pname);},function(e){if(NET.over){throw new Error('Hesabın bu sunucu makinesine aktarılamadı'+(NET.rerr?' ('+NET.rerr+')':'')+'. Oturumun silinmedi.');}NET.token='';store.del('kd_token');throw e;});
     }
     if(t==='login'){var a0=jget('kd_acct',null);if(a0&&d&&a0.email===String(d.email||'').toLowerCase())return preRestore();}
@@ -8038,7 +8087,7 @@ $('aGo').addEventListener('click',doAuth);
 $('bOut').addEventListener('click',function(){
   ask('Hesaptan çık',pname+' hesabından çıkış yapılacak.',null,'Çık',function(){
     var tk=NET.token;
-    if(NET.ws&&NET.ws.readyState===1)netSend('logout',{token:tk});
+    if(NET.ws&&NET.ws.readyState===1&&!NET.comm)netSend('logout',{token:tk});
     NET.token='';NET.authed=false;store.del('kd_token');
     leaveSrv();pid='';pname='';SVL=[];SVM={};srvSel=null;setNick();
     $('aEmail').value='';$('aPass').value='';$('aUrl').value=netUrl();setAuthTab('login');show('auth');
@@ -8084,12 +8133,17 @@ function drawServers(){
     em.textContent='Henüz sunucun yok. "Sunucu Oluştur" ile kendi sunucunu aç ya da "Sunucu Ekle" ile bir .küp.me adresi gir.';
     box.appendChild(em);
   }
-  SVL.forEach(function(i){
+  function addCard(i){
     var h=i.host,c=srvCard(h,i.missing?null:i,h===srvSel);
     c.addEventListener('click',function(){srvSel=h;drawServers();});
     c.addEventListener('dblclick',function(){joinSrv(h);});
     box.appendChild(c);
-  });
+  }
+  function sdiv(t,sub,first){var d=document.createElement('div');d.className='sdiv'+(first?' first':'');d.textContent=t;if(sub){var sm=document.createElement('small');sm.textContent=sub;d.appendChild(sm);}box.appendChild(d);}
+  var offi=SVL.filter(function(i){return !i.comm;}),comm=SVL.filter(function(i){return i.comm;});
+  if(comm.length)sdiv('Oyunun sunucuları','',true);
+  offi.forEach(addCard);
+  if(comm.length){sdiv('Topluluk sunucuları','Başkalarının kendi servisinde çalışır',false);comm.forEach(addCard);}
   box.scrollTop=st;
   var s=srvSel&&SVM[srvSel];
   $('sGo').disabled=!s;$('sMgr').disabled=!isAdmI(s);$('sDel').disabled=!srvSel;
@@ -8165,7 +8219,9 @@ function hostHint(){
       function(e){if(n!==hintN)return;$('sfHint').textContent=/bulunamadı/.test(e.message)?'✔ '+r.host+' müsait.':e.message;});
   },400);
 }
-function clampMax(){var v=parseInt($('sfMax').value,10);if(!(v>=2))v=2;if(v>100)v=100;$('sfMax').value=v;return v;}
+var sWhere='game',sKind='render',myNodes=[],nodeSel='';
+function maxCap(){return sWhere==='own'?2000:100;}
+function clampMax(){var v=parseInt($('sfMax').value,10);if(!(v>=2))v=2;if(v>maxCap())v=maxCap();$('sfMax').value=v;return v;}
 function insTxt(t){
   var el=fTarget||$('sfName');
   var s=el.selectionStart==null?el.value.length:el.selectionStart,e=el.selectionEnd==null?s:el.selectionEnd,v=el.value,nv=v.slice(0,s)+t+v.slice(e);
@@ -8230,6 +8286,7 @@ function openForm(m,h){
     $('sfHost').value='';$('sfHost').disabled=false;$('sfMax').value=20;fLogo='';
     sMode='survival';sType='normal';setGroupOn('sfModes',2);setGroupOn('sfTypes',0);$('sfSeed').value='';
     $('sfWorld').hidden=false;$('sfAdm').hidden=true;
+    $('sfWhereBox').hidden=false;setGroupOn('sfWhere',0);setGroupOn('sfKind',0);sKind='render';setWhere('game');
     hostHint();updPrev();show('srvform');return;
   }
   req('srv.info',{host:h,direct:1}).then(function(r){
@@ -8240,13 +8297,65 @@ function openForm(m,h){
     $('sfName').value=s.name;$('sfDesc').value=s.desc;
     $('sfHost').value=h.slice(0,-SFX.length);$('sfHost').disabled=true;$('sfMax').value=s.max;
     fLogo=(s.logo&&s.logo!==defLogo())?s.logo:'';
-    $('sfWorld').hidden=true;$('sfAdm').hidden=false;
+    $('sfWorld').hidden=true;$('sfAdm').hidden=false;$('sfWhereBox').hidden=true;sWhere='game';
     $('sfAdmAdd').hidden=!isOwnerI(s);$('sfDel').hidden=!isOwnerI(s);
     $('sfHint').textContent='Adres sonradan değiştirilemez.';
     $('sfPl').textContent='';$('sfPc').textContent='Oyuncular';
     updPrev();show('srvform');renderPlayers(h);
   },function(e){toast(e.message);});
 }
+/* ---------- Kendi servisim (topluluk sunucusu) ---------- */
+function setWhere(v){
+  sWhere=v;$('sfOwn').hidden=v!=='own';
+  $('sfMaxL').textContent='Maksimum oyuncu (en az 2, en çok '+maxCap()+')';
+  clampMax();updPrev();
+  if(v==='own')loadNodes();
+}
+function loadNodes(){
+  $('sfNodeMsg').textContent='Servislerin yükleniyor…';
+  if(!COORD){$('sfNodeMsg').textContent='Bu özellik ana adresten açılan oyunda çalışır.';return Promise.resolve();}
+  return cApi('/cluster/cmine').then(function(j){myNodes=j.list||[];drawNodes();},function(e){$('sfNodeMsg').textContent=e.message;});
+}
+function drawNodes(){
+  var sel=$('sfNode');sel.textContent='';
+  var l=myNodes.filter(function(n){return n.kind===sKind;});
+  l.forEach(function(n){var o=document.createElement('option');o.value=n.url;o.textContent=n.url.replace(/^https?:\/\//,'')+(n.up?' · açık':' · kapalı');sel.appendChild(o);});
+  if(!l.length){nodeSel='';$('sfNodeMsg').textContent=(sKind==='render'?'Henüz Render servisin yok.':'Henüz başka türde servisin yok.')+' "Yeni servis ekle" ile ekle.';return;}
+  var keep=l.filter(function(n){return n.url===nodeSel;})[0];nodeSel=(keep||l[0]).url;sel.value=nodeSel;
+  var n=(keep||l[0]);
+  $('sfNodeMsg').textContent=n.up?('Servis açık · '+n.players+' oyuncu. Sunucun bu serviste açılır, aynı hesabınla girersin.'):'Servis şu an kapalı görünüyor (uyuyor olabilir). Birkaç dakika sonra tekrar dene.';
+}
+pickGroup('sfWhere',function(v){setWhere(v);});
+pickGroup('sfKind',function(v){sKind=v;drawNodes();});
+$('sfNode').addEventListener('change',function(){nodeSel=this.value;drawNodes();});
+var nKind='render',nUrl='',nCode='';
+function snNote(){$('snKindNote').textContent=nKind==='render'
+  ?'Ücretsiz Render servisi 15 dakika işlem olmazsa uyur. Oyun onu düzenli yoklayıp uyanık tutar. Bir Render hesabında ayda yaklaşık 750 saat var: tek servis 7/24 açık kalabilir.'
+  :'Node.js 18+, WebSocket ve https adresi olan her yerde çalışır (Railway, Fly, VPS, kendi bilgisayarın). Adres internetten erişilebilir olmalı.';}
+function snHelp(){
+  var l=['1) Oyun kodunu servisinde çalıştır:','   github.com/Kupdunya/kupdunya   (başlatma komutu: node server.js)','','2) Ortam değişkenleri:','   KUP_COMMUNITY = 1','   KUP_REG = '+nCode,'   KUP_COORD = '+COORD];
+  if(nKind==='other')l.push('   KUP_PUBLIC_URL = '+nUrl);
+  l.push('   KUP_MAXP = 600   (isteğe bağlı: en çok oyuncu, makinen kaldırdığı kadar)','','3) Servisi yeniden başlat, açılınca "Doğrula ve Ekle"ye bas.');
+  var b=$('snHelp');b.textContent=l.join('\n');b.hidden=false;
+}
+pickGroup('snKind',function(v){nKind=v;snNote();if(nCode)snHelp();});
+$('sfNodeAdd').addEventListener('click',function(){
+  nKind=sKind;setGroupOn('snKind',nKind==='render'?0:1);snNote();
+  $('snUrl').value='';$('snHelp').hidden=true;$('snMsg').textContent='';$('snOk').disabled=true;nCode='';nUrl='';show('srvnode');
+});
+$('snCodeBtn').addEventListener('click',function(){
+  var u=$('snUrl').value.trim().toLowerCase().replace(/\/+$/,'');
+  if(!/^(https:\/\/|http:\/\/127\.0\.0\.1)/.test(u)){$('snMsg').textContent='Adres https:// ile başlamalı. Örnek: https://benim-servisim.onrender.com';return;}
+  $('snMsg').textContent='Kod alınıyor…';
+  cPost('/cluster/cadd',{url:u,kind:nKind}).then(function(j){nUrl=j.url;nCode=j.code;snHelp();$('snOk').disabled=false;$('snMsg').textContent=j.exists?'Bu servis zaten ekli. İstersen yeniden doğrula.':'Değişkenleri servisine gir, servisi başlat, sonra "Doğrula ve Ekle"ye bas.';},function(e){$('snMsg').textContent=e.message;});
+});
+$('snOk').addEventListener('click',function(){
+  if(!nCode)return;$('snOk').disabled=true;$('snMsg').textContent='Servis kontrol ediliyor… (uyuyorsa 1 dakika sürebilir)';
+  cPost('/cluster/cverify',{url:nUrl,kind:nKind}).then(function(){
+    toast('Servis eklendi.');sKind=nKind;setGroupOn('sfKind',nKind==='render'?0:1);nodeSel=nUrl;show('srvform');loadNodes();
+  },function(e){$('snMsg').textContent=e.message;}).then(function(){$('snOk').disabled=!nCode;});
+});
+$('snBack').addEventListener('click',function(){show('srvform');});
 $('sfBack').addEventListener('click',function(){show(state==='playing'?'pause':'servers');});
 $('sfGo').addEventListener('click',function(){
   var name=$('sfName').value.trim(),desc=$('sfDesc').value.trim(),max=clampMax();
@@ -8264,8 +8373,22 @@ $('sfGo').addEventListener('click',function(){
   if(r.err){toast(r.err);fin();return;}
   var txt=$('sfSeed').value.trim(),sd=seedFrom(txt);
   if(sd===null){sd=(Math.random()*1e9)|0;txt=String(sd);}
-  req('srv.create',{ach:achCount(),label:r.label,name:name,desc:desc,logo:fLogo||defLogo(),max:max,mode:sMode,type:sType,seed:sd,seedText:txt}).then(function(x){
-    lsAdd(x.info.host);bkMeta(x.info.host,x.bk);srvSel=x.info.host;if(NET.over)req('srv.add',{host:x.info.host}).then(function(){},function(){});show('servers');toast('Sunucu açıldı: '+x.info.host);
+  var body={ach:achCount(),label:r.label,name:name,desc:desc,logo:fLogo||defLogo(),max:max,mode:sMode,type:sType,seed:sd,seedText:txt};
+  function done(x){
+    lsAdd(x.info.host);bkMeta(x.info.host,x.bk);srvSel=x.info.host;show('servers');toast('Sunucu açıldı: '+x.info.host);
+  }
+  if(sWhere==='own'){   /* kendi servisim: adres koordinatörden alınır, dünya o servise kurulur, giriş bilet ile */
+    if(!nodeSel){toast('Önce bir servis seç ya da yeni servis ekle.');fin();return;}
+    cApi('/cluster/assign?host='+encodeURIComponent(r.host)+'&node='+encodeURIComponent(nodeSel)).then(function(j){return netSwitch(routeWs(j),true);})
+      .then(function(){return req0('srv.create',body);})
+      .then(function(x){
+        return cPost('/cluster/cpoll').catch(function(){}).then(function(){return netSwitch('');}).then(function(){return req('srv.add',{host:x.info.host}).catch(function(){});}).then(function(){done(x);});
+      },function(e){netSwitch('');toast(e.message);}).then(fin);
+    return;
+  }
+  req('srv.create',body).then(function(x){
+    if(NET.over)req('srv.add',{host:x.info.host}).then(function(){},function(){});
+    done(x);
   },function(e){toast(e.message);}).then(fin);
 });
 function renderPlayers(h){
@@ -8374,6 +8497,7 @@ function escKey(){
   if(curScreen==='auth')return;
   if(curScreen==='srvform'){show(state==='playing'?'pause':'servers');return;}
   if(curScreen==='srvadd'){show('servers');return;}
+  if(curScreen==='srvnode'){show('srvform');return;}
   if(state==='playing'){if(paused)resumeGame();else pauseGame();return;}
   if(curScreen==='create')show('worlds');
   else if(curScreen&&curScreen!=='title')show('title');

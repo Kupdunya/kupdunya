@@ -466,6 +466,20 @@ function leaveRoom(c) {
 function handle(c, m) {
   if (!m || typeof m.t !== 'string') return;
   const t = m.t;
+  // --- topluluk makinesi: giriş sadece koordinatörün imzaladığı bilet ile; şifre/oturum anahtarı bu makineye hiç gelmez ---
+  if (t === 'tkt') {
+    if (CL.ROLE !== 'community') return bad(c, m, 'Bu sunucu bilet kabul etmez.');
+    if ((c.pa || 0) >= 2) return bad(c, m, 'Biraz bekle, tekrar dene.');
+    c.pa = (c.pa || 0) + 1;
+    CL.checkTicket(str(m.ticket, 800)).then(r => {
+      if (!r) return bad(c, m, 'Bilet geçersiz ya da süresi dolmuş. Tekrar dene.');
+      c.me = { id: r.u, name: r.n || 'Oyuncu' }; c.authed = true; c.own = r.o;
+      ok(c, m, { me: c.me, own: r.o ? 1 : 0 });
+    }).finally(() => { c.pa--; });
+    return;
+  }
+  if (CL.ROLE === 'community' && (t === 'reg' || t === 'login' || t === 'resume' || t === 'restore' || t === 'dev'))
+    return bad(c, m, 'Bu topluluk sunucusunda hesap yok. Oyunu ana sayfadan aç, giriş bileti otomatik alınır.');
   // --- geliştirici paneli: /panel şifresiyle alınan geçici anahtar, hesap gerekmez ---
   if (t === 'dev') {
     if (!devTokOk(str(m.tok, 80))) return bad(c, m, 'Panel anahtarı geçersiz. Sayfayı yenile ve şifreyle yeniden gir.');
@@ -545,6 +559,8 @@ function handle(c, m) {
     case 'srv.create': {
       const label = str(m.label, 40).toLowerCase(), host = label + '.küp.me';
       if (!label) return bad(c, m, 'Adres geçersiz.');
+      if (CL.ROLE === 'community' && !c.own) return bad(c, m, 'Bu serviste sadece servisin sahibi dünya açabilir.');
+      if (CL.ROLE === 'community' && Object.keys(SERVERS).length >= 20) return bad(c, m, 'Bu serviste en fazla 20 dünya olabilir.');
       if (SERVERS[host] || far(host)) return bad(c, m, 'Bu adres zaten alınmış.');
       if (!c.dev && myList().filter(x => SERVERS[x] && SERVERS[x].owner.id === me.id).length >= 5) return bad(c, m, 'En fazla 5 sunucu açabilirsin.');
       const S2 = SERVERS[host] = mkServer({ host, name: str(m.name, 60), desc: str(m.desc, 300), logo: str(m.logo, 20000), max: Math.min(Math.max(+m.max || 10, 1), MAXP),
@@ -843,7 +859,7 @@ const panelForm = msg => '<!DOCTYPE html><html lang="tr"><head><meta charset="ut
   'input,button{font:inherit;padding:12px;border-radius:6px;border:1px solid #1a5;background:#000;color:#aaffbb}button{background:#031;color:#5f8}.e{color:#ff5555;min-height:1.2em}</style></head><body>' +
   '<form method="post" action="/panel"><div>Geliştirici paneli</div><input name="p" type="password" autocomplete="off" placeholder="Şifre" autofocus><button>Gir</button><div class="e">' + msg + '</div></form></body></html>';
 function panelRoute(req, res) {
-  if (CL.ROLE === 'worker' || !PANEL_PASS) { res.writeHead(404); return res.end('404'); }   // panel sadece koordinatörde; şifre tanımlı değilse kapalı
+  if (CL.ROLE === 'worker' || CL.ROLE === 'community' || !PANEL_PASS) { res.writeHead(404); return res.end('404'); }   // panel sadece koordinatörde; şifre tanımlı değilse kapalı
   const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
   const hd = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' };
   if (req.method === 'POST') {
@@ -910,6 +926,7 @@ CL.init(clStats, {
     if (process.env.KUP_EPOCH || e === EPOCH) return;
     EPOCH = e; if (e) purge(u => u.ep === e);
   },
+  userOf: tk => { const ek = TOK.get(tk), u = ek && ACC[ek]; return u && u.tok === tk ? { id: u.id, name: u.name } : null; },
   has: h => !!SERVERS[h],
   online,
   list: () => Object.values(SERVERS).map(S => Object.assign(infoOf(S, ''), { ownerId: S.owner.id })),
